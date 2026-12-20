@@ -43,10 +43,14 @@ jobs:
 
       - name: Add swap space
         run: |
-          sudo fallocate -l 12G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=12288
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          swapon --show || true
+          free -h
+          sudo rm -f /swapfile-ci
+          sudo fallocate -l 12G /swapfile-ci || sudo dd if=/dev/zero of=/swapfile-ci bs=1M count=12288 status=none
+          sudo chmod 600 /swapfile-ci
+          sudo mkswap /swapfile-ci
+          sudo swapon /swapfile-ci
+          swapon --show
           free -h
           df -h /
 
