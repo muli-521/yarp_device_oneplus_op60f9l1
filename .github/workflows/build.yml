@@ -204,6 +204,7 @@ jobs:
           刷入（只刷当前槽）:
           fastboot flash vendor_boot vendor_boot_yarp.img"
           gh release create "$TAG" \
+            --repo "${{ github.repository }}" \
             --prerelease \
             --title "$TITLE" \
             --notes "$NOTES" \
