@@ -92,7 +92,7 @@ jobs:
           BUILD_BROKEN_MISSING_REQUIRED_MODULES: "true"
           BUILD_BROKEN_DUP_RULES: "true"
         run: |
-          set -euo pipefail
+          set -eo pipefail
           cd "$TWRP_SOURCE"
           source build/envsetup.sh
           lunch twrp_op60f9l1-bp2a-eng
