@@ -1,57 +1,53 @@
-### YARP (TWRP 16.0) device tree for OnePlus Ace 5 Racing (op60f9l1)
+### 一加 Ace 5 竞速版（op60f9l1）YARP (TWRP 16.0) 设备树
 =========================================
 
-[简体中文](README_CN.md)
+一加 Ace 5 竞速版（代号 _"op60f9l1"_，型号 PLF110）是一加推出的性能向手机，2025 年 5 月发布。
 
-The OnePlus Ace 5 Racing (codenamed _"op60f9l1"_, model PLF110) is a performance-focused smartphone from OnePlus.
+本设备树用于构建 **YARP**（Yet Another Recovery Project，即 TWRP-Test 的 `twrp-16.0` 分支 + LVGL GUI2 界面），并以 recovery 分片的形式打包进原厂 `vendor_boot.img`。
 
-It was released in May 2025.
+## 设备规格
 
-This tree builds **YARP** (Yet Another Recovery Project) — the TWRP-Test `twrp-16.0` branch with the LVGL GUI2 interface — as the recovery fragment inside the stock `vendor_boot` image.
-
-## Device specifications
-
-Basic   | Spec Sheet
+项目 | 参数
 -------:|:-------------------------
-CPU     | Octa-core (4x Cortex-X4 up to 3.4 GHz + 4x Cortex-A720)
-Chipset | MediaTek Dimensity 9400e (MT6989T, 4 nm)
-GPU     | Immortalis-G720 MC12
-Memory  | 12/16 GB LPDDR5X
-Storage | 256/512 GB UFS 4.0
-Shipped Android Version | 15 with ColorOS 15
-Battery | 7100 mAh, 80W wired charging
-Display | 1080 x 2392 pixels, 6.77 inches, 120 Hz AMOLED
-Dimensions | 163.6 x 76.0 x 8.2 mm, 200 g
+CPU | 八核（4×Cortex-X4 最高 3.4GHz + 4×Cortex-A720）
+芯片 | 联发科天玑 9400e（MT6989T，4nm）
+GPU | Immortalis-G720 MC12
+内存 | 12/16GB LPDDR5X
+存储 | 256/512GB UFS 4.0
+出厂系统 | Android 15 + ColorOS 15
+电池 | 7100mAh，80W 有线快充
+屏幕 | 6.77 英寸 2392×1080 120Hz AMOLED
+尺寸重量 | 163.6 × 76.0 × 8.2 mm，约 200g
 
-## Features
+## 功能
 
-Configured in this tree (on-device validation in progress):
+设备树已配置（真机验证进行中）：
 
 - [X] ADB / ADB sideload
-- [X] Display (1080x2392, backlight control)
-- [X] Touch (Synaptics S3910 / FocalTech FT3683G)
+- [X] 显示（1080×2392，亮度调节）
+- [X] 触摸（Synaptics S3910 / FocalTech FT3683G）
 - [X] Fastbootd
-- [X] Flashing (dynamic partitions, Virtual A/B)
+- [X] 刷机（动态分区、Virtual A/B）
 - [X] MTP / USB-OTG
-- [X] TEE decryption (Trustonic KeyMint 3 / Gatekeeper 1, FBE + metadata encryption)
-- [ ] Vibrator / haptics (untested)
+- [X] TEE 解密（Trustonic KeyMint 3 / Gatekeeper 1，FBE + metadata 加密）
+- [ ] 振动 / 触感（未测试）
 
-## Compile
+## 编译
 
-First check out the TWRP-Test 16.0 source:
+先同步 TWRP-Test 16.0 源码：
 
 ```
 repo init --depth=1 -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git -b twrp-16.0
 repo sync -c -j$(nproc) --no-tags
 ```
 
-Then add this project to `.repo/local_manifests/device.xml` (or `.repo/manifest.xml`):
+然后在本项目的 `.repo/local_manifests/device.xml`（或 `.repo/manifest.xml`）中加入：
 
 ```xml
 <project path="device/oneplus/op60f9l1" name="muli-521/yarp_device_oneplus_op60f9l1" remote="github" revision="main" />
 ```
 
-Finally execute these:
+最后执行：
 
 ```
 source build/envsetup.sh
@@ -60,7 +56,7 @@ lunch twrp_op60f9l1-bp2a-eng
 m vendorbootimage -j$(nproc)
 ```
 
-Pack the YARP recovery fragment into the stock `vendor_boot.img` (only the recovery fragment is replaced; platform fragment, DTB and AVB footer are preserved):
+把 YARP recovery 分片打进原厂 `vendor_boot.img`（只替换 recovery 分片，platform 分片、DTB、AVB footer 保持原厂）：
 
 ```
 xz -dc stock/vendor_boot.img.xz > stock/vendor_boot.img
@@ -70,21 +66,21 @@ python3 device/oneplus/op60f9l1/tools/pack_vendor_boot.py \
   --out vendor_boot_yarp.img
 ```
 
-Or simply run the **Actions → Build YARP for OnePlus Ace 5 Racing (PLF110 / op60f9l1) → Run workflow** and download `vendor_boot_yarp.img` from the artifact.
+也可以直接跑 **Actions → Build YARP for OnePlus Ace 5 Racing (PLF110 / op60f9l1) → Run workflow**，然后从 artifact 下载 `vendor_boot_yarp.img`。
 
-## To use it:
+## 刷入
 
 ```
 fastboot flash vendor_boot_a vendor_boot_yarp.img
 fastboot reboot recovery
 ```
 
-(Use `vendor_boot_b` if your current slot is `b`; this device has no `recovery` partition.)
+（当前槽是 b 就刷 `vendor_boot_b`；本机没有 `recovery` 分区。）
 
-Restore stock:
+回退原厂：
 
 ```
 fastboot flash vendor_boot_a stock/vendor_boot.img
 ```
 
-Stock baseline: PLF110 16.0.8.302 (Android 16, kernel 6.1.157). Do not mix vendor_boot images from other firmware versions.
+基线版本：PLF110 16.0.8.302（Android 16，内核 6.1.157）。不要混用其它固件版本的 vendor_boot。
