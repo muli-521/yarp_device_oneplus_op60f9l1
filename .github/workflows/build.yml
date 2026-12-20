@@ -1,0 +1,159 @@
+name: Build YARP for OnePlus Ace 5 Racing (PLF110 / op60f9l1)
+
+# YARP = Yet Another Recovery Project (TWRP-Test twrp-16.0 branch, LVGL gui2).
+# Reference: https://github.com/xiaomi-mt6991-twrp/twrp_device_xiaomi_dash
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - '*.md'
+      - 'stock/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      TWRP_SOURCE: ${{ github.workspace }}/twrp
+      DEVICE_REPO: ${{ github.workspace }}/workspace/device-repo
+    steps:
+      - name: Free disk space
+        run: |
+          echo "== before =="; df -h / /mnt || true
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /opt/hostedtoolcache \
+            /usr/local/share/boost \
+            /opt/android-sdk \
+            /usr/lib/android-sdk \
+            /usr/local/lib/node_modules \
+            /usr/share/swift \
+            /usr/local/.ghcup \
+            /opt/microsoft || true
+          sudo apt-get clean
+          echo "== after =="; df -h / /mnt || true
+
+      - name: Prepare build host
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential flex git-lfs gperf lib32z1-dev libelf-dev \
+            libssl-dev libxml2-utils lz4 lzop rsync squashfs-tools \
+            unzip xsltproc zip zlib1g-dev cpio libncurses-dev python3 \
+            xz-utils ca-certificates file
+          mkdir -p "$HOME/bin"
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
+          chmod +x "$HOME/bin/repo"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          git config --global user.name "Recovery Builder"
+          git config --global user.email "recovery-builder@users.noreply.github.com"
+          git config --global advice.detachedHead false
+          df -h .
+
+      - name: Checkout device tree
+        uses: actions/checkout@v4
+        with:
+          path: workspace/device-repo
+          fetch-depth: 1
+
+      - name: Sync YARP / TWRP 16.0 source
+        run: |
+          set -e
+          mkdir -p "$TWRP_SOURCE"
+          cd "$TWRP_SOURCE"
+          repo init --depth=1 \
+            -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git \
+            -b twrp-16.0
+          repo sync -c -j"$(nproc)" --no-tags --no-clone-bundle --optimized-fetch
+          # git object stores are not needed after checkout; reclaim disk space.
+          rm -rf .repo/project-objects .repo/projects .repo/logs
+          du -sh "$TWRP_SOURCE"
+          df -h .
+
+      - name: Copy device tree into source tree
+        run: |
+          set -e
+          cp -a "$DEVICE_REPO/device/oneplus/op60f9l1" "$TWRP_SOURCE/device/oneplus/op60f9l1"
+          ls -la "$TWRP_SOURCE/device/oneplus/op60f9l1"
+
+      - name: Build YARP vendor_boot image
+        shell: bash
+        env:
+          ALLOW_MISSING_DEPENDENCIES: "true"
+          BUILD_BROKEN_MISSING_REQUIRED_MODULES: "true"
+          BUILD_BROKEN_DUP_RULES: "true"
+        run: |
+          set -euo pipefail
+          cd "$TWRP_SOURCE"
+          source build/envsetup.sh
+          lunch twrp_op60f9l1-bp2a-eng
+          m -j"$(nproc)" vendorbootimage
+          test -s out/target/product/op60f9l1/vendor_boot.img
+          ls -lh out/target/product/op60f9l1/
+
+      - name: Pack YARP recovery fragment into stock vendor_boot
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$TWRP_SOURCE"
+
+          # Build an avbtool wrapper from the in-tree script.
+          AVB_SRC="$(find "$TWRP_SOURCE/external/avb" -maxdepth 1 -type f -name 'avbtool*' | head -1)"
+          echo "avbtool source: $AVB_SRC"
+          {
+            echo '#!/bin/sh'
+            echo "exec python3 \"$AVB_SRC\" \"\$@\""
+          } > "$HOME/bin/avbtool"
+          chmod +x "$HOME/bin/avbtool"
+          export PATH="$HOME/bin:$PATH"
+
+          # Stock vendor_boot is stored xz-compressed in the repo (GitHub API blob limit).
+          mkdir -p "$GITHUB_WORKSPACE/stock"
+          STOCK_IMG="$GITHUB_WORKSPACE/stock/vendor_boot.img"
+          xz -dc "$DEVICE_REPO/stock/vendor_boot.img.xz" > "$STOCK_IMG"
+          test "$(stat -c %s "$STOCK_IMG")" = "67108864"
+
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          python3 device/oneplus/op60f9l1/tools/pack_vendor_boot.py \
+            --stock "$STOCK_IMG" \
+            --recovery out/target/product/op60f9l1/vendor_boot.img \
+            --out "$GITHUB_WORKSPACE/out/vendor_boot_yarp.img" \
+            | tee "$GITHUB_WORKSPACE/out/pack.log"
+
+          cp out/target/product/op60f9l1/vendor_boot.img "$GITHUB_WORKSPACE/out/vendor_boot_yarp_aosp.img"
+
+          {
+            echo "### vboot_v4 info"
+            python3 device/oneplus/op60f9l1/tools/vboot_v4.py info "$GITHUB_WORKSPACE/out/vendor_boot_yarp.img"
+            echo
+            echo "### AVB info"
+            avbtool info_image --image "$GITHUB_WORKSPACE/out/vendor_boot_yarp.img"
+            echo
+            echo "### sha256"
+            sha256sum "$GITHUB_WORKSPACE/out/vendor_boot_yarp.img" "$STOCK_IMG"
+          } > "$GITHUB_WORKSPACE/out/verify.txt"
+          cat "$GITHUB_WORKSPACE/out/verify.txt"
+
+      - name: Upload YARP image artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yarp-op60f9l1-${{ github.sha }}
+          path: |
+            out/vendor_boot_yarp.img
+            out/vendor_boot_yarp_aosp.img
+            out/verify.txt
+            out/pack.log
+            twrp/out/target/product/op60f9l1/vendor_boot.img
+            twrp/out/error.log
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 14
