@@ -137,6 +137,7 @@ jobs:
 
           mkdir -p "$GITHUB_WORKSPACE/out"
           python3 device/oneplus/op60f9l1/tools/pack_vendor_boot.py \
+            --mode aosp \
             --stock "$STOCK_IMG" \
             --recovery out/target/product/op60f9l1/vendor_boot.img \
             --out "$GITHUB_WORKSPACE/out/vendor_boot_yarp.img" \
