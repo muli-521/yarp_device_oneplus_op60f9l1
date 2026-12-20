@@ -11,7 +11,8 @@
 1. 打开 **Actions** → `Build YARP for OnePlus Ace 5 Racing (PLF110 / op60f9l1)` → **Run workflow**
 2. 等待约 40–100 分钟（会同步 TWRP-Test `twrp-16.0` 源码并克隆设备树）
 3. 在运行页面底部下载 **Artifacts**：`yarp-op60f9l1-<sha>.zip`
-4. 解压得到最终镜像 `vendor_boot_yarp.img`
+4. 构建成功会自动创建 **Pre-release**（`yarp-pre-<run_number>`，在 Releases 页），可直接下载 `vendor_boot_yarp.img`
+5. 解压 artifact 得到最终镜像 `vendor_boot_yarp.img`
 
 ## 如何刷入
 
