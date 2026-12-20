@@ -1,0 +1,6 @@
+修复 recovery 下 TEE 无法启动、/data 无法解密的问题（真机实测定位）：
+- 强制 keymaster_ver=4.0：TWRP 原来只探测 HIDL keymaster，本机是 AIDL KeyMint 3，导致版本为空、metadata 解密失败。
+- persist 改挂到 /mnt/persist：stock 的 /mnt/vendor/persist 在 recovery 里位于只读 erofs 下，无法创建，mcDriverDaemon 找不到 registry。
+- 修正 /dev/sec 权限为 root:system 0660：daemon 以 system 身份运行，原来无权访问安全世界节点，TEE 卡在 "Partition 1 not available"；修正后 RPMB、DrDice、KeyMint TA 3.0 全部正常初始化。
+- 新增 trustonic_start.sh：ro.vendor.trustonic.ready 在 recovery 里只读、其触发器失效，改为轮询 daemon 存活后再拉起 KeyMint/Gatekeeper。
+-/data 解密与震动仍需本次镜像刷入后真机复验。

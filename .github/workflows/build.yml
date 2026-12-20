@@ -114,7 +114,7 @@ jobs:
           test -s out/target/product/op60f9l1/vendor_boot.img
           ls -lh out/target/product/op60f9l1/
 
-      - name: Pack YARP recovery fragment into stock vendor_boot
+      - name: Pack YARP for each kernel version
         shell: bash
         run: |
           set -euo pipefail
@@ -125,43 +125,52 @@ jobs:
           echo "avbtool source: $AVB_SRC"
           {
             echo '#!/bin/sh'
-            echo "exec python3 \"$AVB_SRC\" \"\$@\""
+            echo 'exec python3 "'"$AVB_SRC"'" "$@"'
           } > "$HOME/bin/avbtool"
           chmod +x "$HOME/bin/avbtool"
           export PATH="$HOME/bin:$PATH"
 
-          # Stock vendor_boot is stored xz-compressed in the repo (GitHub API blob limit).
-          mkdir -p "$GITHUB_WORKSPACE/stock"
-          STOCK_IMG="$GITHUB_WORKSPACE/stock/vendor_boot.img"
-          xz -dc "$DEVICE_REPO/stock/vendor_boot.img.xz" > "$STOCK_IMG"
-          test "$(stat -c %s "$STOCK_IMG")" = "67108864"
+          # One image per kernel version: the stock vendor_boot of that firmware
+          # supplies the platform fragment (kernel modules + first-stage fstab),
+          # the DTB and the AVB parameters; the recovery fragment is the very
+          # same YARP build for every version.
+          #   <firmware version>|<kernel version>|<stock vendor_boot file>
+          VERSIONS=(
+            "16.0.8.302|6.1.157|vendor_boot-16.0.8.302.img.xz"
+            "15.0.2.104|6.1.115|vendor_boot-15.0.2.104.img.xz"
+          )
 
-          mkdir -p "$GITHUB_WORKSPACE/out"
-          python3 device/oneplus/op60f9l1/tools/pack_vendor_boot.py \
-            --mode aosp \
-            --stock "$STOCK_IMG" \
-            --recovery out/target/product/op60f9l1/vendor_boot.img \
-            --out "$GITHUB_WORKSPACE/out/vendor_boot_yarp.img" \
-            | tee "$GITHUB_WORKSPACE/out/pack.log"
+          AOSP_IMG="out/target/product/op60f9l1/vendor_boot.img"
+          test -s "$AOSP_IMG"
 
-          cp out/target/product/op60f9l1/vendor_boot.img "$GITHUB_WORKSPACE/out/vendor_boot_yarp_aosp.img"
+          mkdir -p "$GITHUB_WORKSPACE/stock" "$GITHUB_WORKSPACE/out"
+          for entry in "${VERSIONS[@]}"; do
+            IFS='|' read -r fwver kver stockfile <<< "$entry"
+            echo "=== packing for firmware $fwver (kernel $kver) ==="
+            outdir="$GITHUB_WORKSPACE/out/$fwver"
+            mkdir -p "$outdir"
+            stock_img="$GITHUB_WORKSPACE/stock/vendor_boot-$fwver.img"
+            xz -dc "$DEVICE_REPO/stock/$stockfile" > "$stock_img"
+            test "$(stat -c %s "$stock_img")" = "67108864"
 
-          {
-            echo "### vboot_v4 info"
-            python3 device/oneplus/op60f9l1/tools/vboot_v4.py info "$GITHUB_WORKSPACE/out/vendor_boot_yarp.img"
-            echo
-            echo "### AVB info"
-            avbtool info_image --image "$GITHUB_WORKSPACE/out/vendor_boot_yarp.img"
-            echo
-            echo "### sha256"
-            sha256sum "$GITHUB_WORKSPACE/out/vendor_boot_yarp.img" "$STOCK_IMG"
-          } > "$GITHUB_WORKSPACE/out/verify.txt"
-          cat "$GITHUB_WORKSPACE/out/verify.txt"
+            python3 device/oneplus/op60f9l1/tools/pack_vendor_boot.py \
+              --mode cross \
+              --stock "$stock_img" \
+              --recovery "$AOSP_IMG" \
+              --out "$outdir/vendor_boot_yarp.img" \
+              --out-aosp "$outdir/vendor_boot_yarp_aosp.img"
 
-          # Checksums of every image we ship.
-          cd "$GITHUB_WORKSPACE/out"
-          sha256sum vendor_boot_yarp.img vendor_boot_yarp_aosp.img > all_img.sha256
-          cat all_img.sha256
+            {
+              echo "### firmware $fwver / kernel $kver"
+              python3 device/oneplus/op60f9l1/tools/vboot_v4.py info "$outdir/vendor_boot_yarp.img"
+              echo
+              echo "### AVB info"
+              avbtool info_image --image "$outdir/vendor_boot_yarp.img"
+            } > "$outdir/verify.txt"
+
+            ( cd "$outdir" && sha256sum vendor_boot_yarp.img vendor_boot_yarp_aosp.img > all_img.sha256 )
+            cat "$outdir/all_img.sha256"
+          done
 
       - name: 预发布（上传产物）
         if: always()
@@ -169,9 +178,10 @@ jobs:
         with:
           name: yarp-op60f9l1-${{ github.sha }}
           path: |
-            out/vendor_boot_yarp.img
-            out/vendor_boot_yarp_aosp.img
-            out/all_img.sha256
+            out/*/vendor_boot_yarp.img
+            out/*/vendor_boot_yarp_aosp.img
+            out/*/all_img.sha256
+            out/*/verify.txt
           if-no-files-found: warn
           compression-level: 0
           retention-days: 14
@@ -182,32 +192,80 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          test -s out/vendor_boot_yarp.img
-          TAG="yarp-pre-${{ github.run_number }}"
-          TITLE="YARP 预发布 #${{ github.run_number }}（PLF110 / op60f9l1）— 试图修复卡启动页反复重启"
-          NOTES="本构建为**试图修复**以下问题的预发布镜像（尚未真机确认修复成功，仅供测试）：
+          # 本次构建的实情简写：由 release_note.txt 提供，每次构建前更新。
+          # 若文件不存在或为空，则回退到通用说明，保证 workflow 不会失败。
+          NOTE_FILE="$DEVICE_REPO/release_note.txt"
+          if [ -s "$NOTE_FILE" ]; then
+            CHANGELOG="$(cat "$NOTE_FILE")"
+          else
+            CHANGELOG="（本次未填写实情简写）"
+          fi
 
-          - 只能看到 YARP 启动页面，并在启动页面反复重启
-          - fastboot 页面停留一段时间后自动重启至 bootloader
-          - 按键无法进入 bootloader：请在系统或 recovery 中用 adb reboot bootloader（或 adb reboot 进入系统）
+          VERSIONS=(
+            "16.0.8.302|6.1.157"
+            "15.0.2.104|6.1.115"
+          )
+          LATEST=""
+          for entry in "${VERSIONS[@]}"; do
+            IFS='|' read -r fwver kver <<< "$entry"
+            outdir="out/$fwver"
+            test -s "$outdir/vendor_boot_yarp.img"
+            [ -z "$LATEST" ] && LATEST="$fwver"
 
-          本次尝试的修复：
-          - 给 Trustonic 服务（mobicore / keymint / gatekeeper）加 seclabel，解决 init 在 permissive 下拒绝启动的问题
-          - 拆分 init rc 里多路径 chown/chmod
-          - 补齐 odm mcRegistry TA 文件
-          - 删除重复的 VINTF manifest，避免 sharedsecret 冲突
-          - keystore2 改为 KeyMint 启动后再拉起，并去掉 critical，避免崩溃触发重启循环
+            TITLE="YARP 预发布 — 固件 $fwver / 内核 $kver（PLF110 / op60f9l1）"
+            NOTES="本次更新：
+          $CHANGELOG
+
+          ---
+
+          每个内核版本一份专属镜像。本镜像对应 **固件 $fwver / 内核 $kver**。
+
+          内核模块、first-stage fstab、DTB 与 AVB 参数均取自该版本原厂 vendor_boot；
+          recovery 分片为同一次编译的 YARP（功能完整）。
+
+          附件：
+          - vendor_boot_yarp.img：最终镜像（刷这个）
+          - vendor_boot_yarp_aosp.img：同内容、无 AVB footer，仅供排查
+          - all_img.sha256：上面两个镜像的 sha256
+
+          刷入（只刷当前槽）：
+
+          \`\`\`
+          1. 重启至 bootloader/fastboot 模式
+             adb reboot bootloader
+
+          2. 去除 avb
+             fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
+
+          3. 刷入 yarp 镜像
+             fastboot flash vendor_boot vendor_boot_yarp.img
+
+          4. 重启
+             fastboot reboot
+
+          5. 见效
+             adb reboot recovery
+          \`\`\`
 
           提交: ${{ github.sha }}
-          构建运行: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          构建运行: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
-          刷入（只刷当前槽）:
-          fastboot flash vendor_boot vendor_boot_yarp.img"
-          gh release create "$TAG" \
-            --repo "${{ github.repository }}" \
-            --prerelease \
-            --title "$TITLE" \
-            --notes "$NOTES" \
-            out/vendor_boot_yarp.img \
-            out/vendor_boot_yarp_aosp.img \
-            out/all_img.sha256
+            TAG="yarp-$fwver-$kver"
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" \
+                "$outdir/vendor_boot_yarp.img" \
+                "$outdir/vendor_boot_yarp_aosp.img" \
+                "$outdir/all_img.sha256" --clobber
+              gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --prerelease
+            else
+              gh release create "$TAG" \
+                --repo "${{ github.repository }}" \
+                --prerelease \
+                --title "$TITLE" \
+                --notes "$NOTES" \
+                "$outdir/vendor_boot_yarp.img" \
+                "$outdir/vendor_boot_yarp_aosp.img" \
+                "$outdir/all_img.sha256"
+            fi
+            echo "release $TAG ready"
+          done
