@@ -41,6 +41,15 @@ jobs:
           sudo apt-get clean
           echo "== after =="; df -h / /mnt || true
 
+      - name: Add swap space
+        run: |
+          sudo fallocate -l 12G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=12288
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+          df -h /
+
       - name: Prepare build host
         run: |
           sudo apt-get update -y
