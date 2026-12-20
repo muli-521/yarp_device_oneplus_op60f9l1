@@ -58,7 +58,7 @@ jobs:
           git config --global advice.detachedHead false
           df -h .
 
-      - name: Checkout device tree
+      - name: Checkout build repo
         uses: actions/checkout@v4
         with:
           path: workspace/device-repo
@@ -78,11 +78,11 @@ jobs:
           du -sh "$TWRP_SOURCE"
           df -h .
 
-      - name: Copy device tree into source tree
+      - name: Clone device tree
         run: |
           set -e
           mkdir -p "$TWRP_SOURCE/device/oneplus"
-          cp -a "$DEVICE_REPO/device/oneplus/op60f9l1" "$TWRP_SOURCE/device/oneplus/op60f9l1"
+          git clone --depth 1 https://github.com/muli-521/android_device_oneplus_op60f9l1.git "$TWRP_SOURCE/device/oneplus/op60f9l1"
           ls -la "$TWRP_SOURCE/device/oneplus/op60f9l1"
 
       - name: Build YARP vendor_boot image
