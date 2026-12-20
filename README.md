@@ -6,15 +6,35 @@
 - 设备树：<https://github.com/muli-521/android_device_oneplus_op60f9l1>
 - 本仓库：`.github/workflows/build.yml` + `stock/vendor_boot.img.xz` + `stock/vbmeta.img.xz`
 
+## 功能
+
+- [✓] Fastbootd（FBD）：正常
+- [✓] 显示（1080×2392，亮度可调）：正常
+- [✓] ADB / ADB sideload：正常
+- [~] 触摸（Synaptics S3910 / FocalTech FT3683G）：驱动已加载，待确认交互
+- [ ] /data 解密（Trustonic KeyMint 3 + FBE + metadata 加密）：待验证
+- [ ] MTP / USB-OTG：待验证
+
 ## 如何构建
 
 1. 打开 **Actions** → `Build YARP for OnePlus Ace 5 Racing (PLF110 / op60f9l1)` → **Run workflow**
-2. 等待约 40–100 分钟（会同步 TWRP-Test `twrp-16.0` 源码并克隆设备树）
-3. 在运行页面底部下载 **Artifacts**：`yarp-op60f9l1-<sha>.zip`，内含三个文件（不压缩）
-   - `vendor_boot_yarp.img`：最终镜像
-   - `vendor_boot_yarp_aosp.img`：AOSP 直出产物，仅供排查
+2. 等待约 40–100 分钟（会同步 TWRP-Test `twrp-16.0` 源码、编译一次 YARP，再按内核版本分别打包）
+3. 在运行页面底部下载 **Artifacts**：`yarp-op60f9l1-<sha>.zip`，内含每个内核版本一个目录，目录里三个文件（不压缩）
+   - `vendor_boot_yarp.img`：该内核版本的最终镜像
+   - `vendor_boot_yarp_aosp.img`：同内容、无 AVB footer，仅供排查
    - `all_img.sha256`：上面两个镜像的 sha256
-4. 构建成功会自动创建 **Pre-release**（`yarp-pre-<run_number>`，在 Releases 页），可直接下载同样的三个文件
+4. 构建成功会自动创建/更新每个内核版本的 **Pre-release**（Releases 页）
+
+## 内核版本对应关系
+
+| 固件版本 | 内核 | Pre-release |
+|---|---|---|
+| PLF110 16.0.8.302（ColorOS 16） | 6.1.157 | `yarp-16.0.8.302-6.1.157` |
+| PLF110 15.0.2.104（ColorOS 15） | 6.1.115 | `yarp-15.0.2.104-6.1.115` |
+
+**请按自己手机当前的固件版本取对应的那一份**：内核模块带 vermagic，用错内核版本的镜像会加载失败。
+新增内核版本时，把该版本原厂 `vendor_boot.img` 压缩成 `stock/vendor_boot-<固件版本>.img.xz` 放进本仓库，
+并在 `.github/workflows/build.yml` 的 `VERSIONS` 列表里加一行 `<固件版本>|<内核版本>|vendor_boot-<固件版本>.img.xz`，CI 会自动多产出一份镜像。
 
 ## 刷入教程
 
