@@ -10,9 +10,11 @@
 
 1. 打开 **Actions** → `Build YARP for OnePlus Ace 5 Racing (PLF110 / op60f9l1)` → **Run workflow**
 2. 等待约 40–100 分钟（会同步 TWRP-Test `twrp-16.0` 源码并克隆设备树）
-3. 在运行页面底部下载 **Artifacts**：`yarp-op60f9l1-<sha>.zip`
-4. 构建成功会自动创建 **Pre-release**（`yarp-pre-<run_number>`，在 Releases 页），可直接下载 `vendor_boot_yarp.img`
-5. 解压 artifact 得到最终镜像 `vendor_boot_yarp.img`
+3. 在运行页面底部下载 **Artifacts**：`yarp-op60f9l1-<sha>.zip`，内含三个文件（不压缩）
+   - `vendor_boot_yarp.img`：最终镜像
+   - `vendor_boot_yarp_aosp.img`：AOSP 直出产物，仅供排查
+   - `all_img.sha256`：上面两个镜像的 sha256
+4. 构建成功会自动创建 **Pre-release**（`yarp-pre-<run_number>`，在 Releases 页），可直接下载同样的三个文件
 
 ## 刷入教程
 
@@ -31,13 +33,6 @@
 
 5. 见效
    adb reboot recovery
-```
-
-回退原厂：
-
-```
-xz -dc stock/vendor_boot.img.xz > vendor_boot_stock.img
-fastboot flash vendor_boot vendor_boot_stock.img
 ```
 
 （本机没有 `recovery` 分区，不要执行 `fastboot flash recovery`；不要刷 `boot`、`init_boot`、`dtbo`。）

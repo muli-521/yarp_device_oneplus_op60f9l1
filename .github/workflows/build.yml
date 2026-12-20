@@ -158,6 +158,11 @@ jobs:
           } > "$GITHUB_WORKSPACE/out/verify.txt"
           cat "$GITHUB_WORKSPACE/out/verify.txt"
 
+          # Checksums of every image we ship.
+          cd "$GITHUB_WORKSPACE/out"
+          sha256sum vendor_boot_yarp.img vendor_boot_yarp_aosp.img > all_img.sha256
+          cat all_img.sha256
+
       - name: 预发布（上传产物）
         if: always()
         uses: actions/upload-artifact@v4
@@ -166,10 +171,7 @@ jobs:
           path: |
             out/vendor_boot_yarp.img
             out/vendor_boot_yarp_aosp.img
-            out/verify.txt
-            out/pack.log
-            twrp/out/target/product/op60f9l1/vendor_boot.img
-            twrp/out/error.log
+            out/all_img.sha256
           if-no-files-found: warn
           compression-level: 0
           retention-days: 14
@@ -200,12 +202,11 @@ jobs:
           构建运行: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
           刷入（只刷当前槽）:
-          fastboot flash vendor_boot_a vendor_boot_yarp.img
-          回退: 使用仓库 stock/vendor_boot.img.xz 解压出的原厂镜像"
+          fastboot flash vendor_boot vendor_boot_yarp.img"
           gh release create "$TAG" \
             --prerelease \
             --title "$TITLE" \
             --notes "$NOTES" \
             out/vendor_boot_yarp.img \
-            out/verify.txt \
-            out/pack.log
+            out/vendor_boot_yarp_aosp.img \
+            out/all_img.sha256
