@@ -13,7 +13,7 @@ on:
       - 'stock/**'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -157,7 +157,7 @@ jobs:
           } > "$GITHUB_WORKSPACE/out/verify.txt"
           cat "$GITHUB_WORKSPACE/out/verify.txt"
 
-      - name: Upload YARP image artifact
+      - name: 预发布（上传产物）
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -172,3 +172,27 @@ jobs:
           if-no-files-found: warn
           compression-level: 0
           retention-days: 14
+
+      - name: 创建 GitHub Pre-release
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          test -s out/vendor_boot_yarp.img
+          TAG="yarp-pre-${{ github.run_number }}"
+          TITLE="YARP pre-release #${{ github.run_number }} (PLF110 / op60f9l1)"
+          NOTES="自动构建的预发布镜像（未在真机验证通过前仅供测试）。
+          提交: ${{ github.sha }}
+          构建运行: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          刷入（只刷当前槽）:
+          fastboot flash vendor_boot_a vendor_boot_yarp.img
+          回退: 使用仓库 stock/vendor_boot.img.xz 解压出的原厂镜像"
+          gh release create "$TAG" \
+            --prerelease \
+            --title "$TITLE" \
+            --notes "$NOTES" \
+            out/vendor_boot_yarp.img \
+            out/verify.txt \
+            out/pack.log
