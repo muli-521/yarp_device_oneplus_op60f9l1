@@ -33,8 +33,8 @@ fastboot flash vendor_boot_a vendor_boot_stock.img
 ## 注意事项
 
 - 基线：PLF110 16.0.8.302（Android 16，内核 6.1.157），不要混用其它固件版本的 vendor_boot。
-- `vendor_boot_yarp.img` 是最终镜像（原厂 platform 分片 + YARP recovery 分片 + 原厂 DTB + 重算 AVB footer）。
-- `vendor_boot_yarp_aosp.img` 是 AOSP 直出产物，仅供排查，不建议刷。
+- `vendor_boot_yarp.img` 是最终镜像（`prebuilt/platform` 模块分片 + YARP recovery 分片 + 原厂 DTB + 用原厂参数重算的 AVB footer）。
+- `vendor_boot_yarp_aosp.img` 是 AOSP 直出、未加 AVB footer 的版本，仅供排查，不建议刷。
 - 不要刷 `boot`、`init_boot`、`dtbo`、`vbmeta`。
 
 ## 手动编译
