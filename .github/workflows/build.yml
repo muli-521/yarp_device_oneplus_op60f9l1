@@ -11,6 +11,7 @@ on:
       - 'README.md'
       - '*.md'
       - 'stock/**'
+      - '.github/workflows/**'
 
 permissions:
   contents: write
@@ -181,8 +182,20 @@ jobs:
           set -e
           test -s out/vendor_boot_yarp.img
           TAG="yarp-pre-${{ github.run_number }}"
-          TITLE="YARP pre-release #${{ github.run_number }} (PLF110 / op60f9l1)"
-          NOTES="自动构建的预发布镜像（未在真机验证通过前仅供测试）。
+          TITLE="YARP 预发布 #${{ github.run_number }}（PLF110 / op60f9l1）— 试图修复卡启动页反复重启"
+          NOTES="本构建为**试图修复**以下问题的预发布镜像（尚未真机确认修复成功，仅供测试）：
+
+          - 只能看到 YARP 启动页面，并在启动页面反复重启
+          - fastboot 页面停留一段时间后自动重启至 bootloader
+          - 按键无法进入 bootloader：请在系统或 recovery 中用 adb reboot bootloader（或 adb reboot 进入系统）
+
+          本次尝试的修复：
+          - 给 Trustonic 服务（mobicore / keymint / gatekeeper）加 seclabel，解决 init 在 permissive 下拒绝启动的问题
+          - 拆分 init rc 里多路径 chown/chmod
+          - 补齐 odm mcRegistry TA 文件
+          - 删除重复的 VINTF manifest，避免 sharedsecret 冲突
+          - keystore2 改为 KeyMint 启动后再拉起，并去掉 critical，避免崩溃触发重启循环
+
           提交: ${{ github.sha }}
           构建运行: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
