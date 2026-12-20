@@ -81,6 +81,7 @@ jobs:
       - name: Copy device tree into source tree
         run: |
           set -e
+          mkdir -p "$TWRP_SOURCE/device/oneplus"
           cp -a "$DEVICE_REPO/device/oneplus/op60f9l1" "$TWRP_SOURCE/device/oneplus/op60f9l1"
           ls -la "$TWRP_SOURCE/device/oneplus/op60f9l1"
 
