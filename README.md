@@ -1,54 +1,90 @@
-# 一加 Ace 5 竞速版（PLF110 / op60f9l1）— YARP Recovery
+### YARP (TWRP 16.0) device tree for OnePlus Ace 5 Racing (op60f9l1)
+=========================================
 
-YARP（Yet Another Recovery Project）是 TWRP-Test 在 `twrp-16.0` 分支用 LVGL 新界面（gui2）做的第三方 Recovery。
-本仓库是 **一加 Ace 5 竞速版（PLF110，代号 op60f9l1，天玑 9400e / MT6989）** 的设备树，用 GitHub Actions 自动构建。
+[简体中文](README_CN.md)
 
-## 仓库内容
+The OnePlus Ace 5 Racing (codenamed _"op60f9l1"_, model PLF110) is a performance-focused smartphone from OnePlus.
 
-| 路径 | 说明 |
-|---|---|
-| `device/oneplus/op60f9l1/` | 设备树（预编译 DTB、platform 模块、TEE/触控 blobs、打包工具） |
-| `stock/vendor_boot.img.xz` | 原厂 Android 16（16.0.8.302）的 vendor_boot，构建时解压使用 |
-| `.github/workflows/build.yml` | GitHub Actions 构建流程 |
+It was released in May 2025.
 
-## 如何构建
+This tree builds **YARP** (Yet Another Recovery Project) — the TWRP-Test `twrp-16.0` branch with the LVGL GUI2 interface — as the recovery fragment inside the stock `vendor_boot` image.
 
-1. 打开仓库 **Actions** → 选 `Build YARP for OnePlus Ace 5 Racing (PLF110 / op60f9l1)` → **Run workflow**
-2. 等待约 40–100 分钟（首次要同步 TWRP-Test 16.0 源码）
-3. 在运行页面底部下载 **Artifacts**：`yarp-op60f9l1-<sha>.zip`
-4. 解压得到要刷的镜像 `vendor_boot_yarp.img`
+## Device specifications
 
-## 如何刷入
+Basic   | Spec Sheet
+-------:|:-------------------------
+CPU     | Octa-core (4x Cortex-X4 up to 3.4 GHz + 4x Cortex-A720)
+Chipset | MediaTek Dimensity 9400e (MT6989T, 4 nm)
+GPU     | Immortalis-G720 MC12
+Memory  | 12/16 GB LPDDR5X
+Storage | 256/512 GB UFS 4.0
+Shipped Android Version | 15 with ColorOS 15
+Battery | 7100 mAh, 80W wired charging
+Display | 1080 x 2392 pixels, 6.77 inches, 120 Hz AMOLED
+Dimensions | 163.6 x 76.0 x 8.2 mm, 200 g
 
-只刷当前槽，另一槽保留原厂用于回退：
+## Features
 
-```bash
-fastboot getvar current-slot                        # 假设返回 a
-fastboot flash vendor_boot_a vendor_boot_yarp.img   # 若为 b 则刷 vendor_boot_b
+Configured in this tree (on-device validation in progress):
+
+- [X] ADB / ADB sideload
+- [X] Display (1080x2392, backlight control)
+- [X] Touch (Synaptics S3910 / FocalTech FT3683G)
+- [X] Fastbootd
+- [X] Flashing (dynamic partitions, Virtual A/B)
+- [X] MTP / USB-OTG
+- [X] TEE decryption (Trustonic KeyMint 3 / Gatekeeper 1, FBE + metadata encryption)
+- [ ] Vibrator / haptics (untested)
+
+## Compile
+
+First check out the TWRP-Test 16.0 source:
+
+```
+repo init --depth=1 -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git -b twrp-16.0
+repo sync -c -j$(nproc) --no-tags
+```
+
+Then add this project to `.repo/local_manifests/device.xml` (or `.repo/manifest.xml`):
+
+```xml
+<project path="device/oneplus/op60f9l1" name="muli-521/yarp_device_oneplus_op60f9l1" remote="github" revision="main" />
+```
+
+Finally execute these:
+
+```
+source build/envsetup.sh
+export ALLOW_MISSING_DEPENDENCIES=true
+lunch twrp_op60f9l1-bp2a-eng
+m vendorbootimage -j$(nproc)
+```
+
+Pack the YARP recovery fragment into the stock `vendor_boot.img` (only the recovery fragment is replaced; platform fragment, DTB and AVB footer are preserved):
+
+```
+xz -dc stock/vendor_boot.img.xz > stock/vendor_boot.img
+python3 device/oneplus/op60f9l1/tools/pack_vendor_boot.py \
+  --stock stock/vendor_boot.img \
+  --recovery out/target/product/op60f9l1/vendor_boot.img \
+  --out vendor_boot_yarp.img
+```
+
+Or simply run the **Actions → Build YARP for OnePlus Ace 5 Racing (PLF110 / op60f9l1) → Run workflow** and download `vendor_boot_yarp.img` from the artifact.
+
+## To use it:
+
+```
+fastboot flash vendor_boot_a vendor_boot_yarp.img
 fastboot reboot recovery
 ```
 
-回退到原厂：
+(Use `vendor_boot_b` if your current slot is `b`; this device has no `recovery` partition.)
 
-```bash
-xz -dc stock/vendor_boot.img.xz > vendor_boot_stock.img
-fastboot flash vendor_boot_a vendor_boot_stock.img
+Restore stock:
+
+```
+fastboot flash vendor_boot_a stock/vendor_boot.img
 ```
 
-## 注意事项
-
-- 仅适用于 **PLF110 16.0.8.302（Android 16，内核 6.1.157）**。手机是其它版本时，需要先按对应固件重新提取 prebuilts 再构建。
-- 本机**没有 recovery 分区**，不要执行 `fastboot flash recovery`。
-- 不要刷 `boot`、`init_boot`、`dtbo`、`vbmeta`。
-- 产物说明：
-  - `vendor_boot_yarp.img`：**最终镜像**（原厂 platform 分片 + YARP recovery 分片 + 原厂 DTB + 重新生成 AVB footer）
-  - `vendor_boot_yarp_aosp.img`：AOSP `vendorbootimage` 原始产物，仅供排查，不建议直接刷
-
-## 构建失败怎么办
-
-| 现象 | 处理 |
-|---|---|
-| 构建报错 | 看 Actions 日志最后 100 行，把 `error:` 附近内容发出来 |
-| 刷后黑屏 / 触摸失效 | 检查原厂 `vendor_boot` 与手机当前 `boot.img` 内核版本是否一致（应为 `6.1.157-android14-11-o-g30aad7550341`） |
-| adb 在线但卡在 YARP logo | 抓 `/tmp/recovery.log`、`dmesg`、`logcat -b all -d` 再排查 |
-| 磁盘不足（No space left） | 换更大磁盘的 self-hosted runner 或精简同步的源码项目 |
+Stock baseline: PLF110 16.0.8.302 (Android 16, kernel 6.1.157). Do not mix vendor_boot images from other firmware versions.
