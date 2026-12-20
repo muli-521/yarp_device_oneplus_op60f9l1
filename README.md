@@ -16,43 +16,11 @@
 
 ## 刷入教程
 
-准备：下载 Releases 里的 `vendor_boot_yarp.img`，以及原厂 `vbmeta.img`（仓库内自带，解压即可）：
-
-```
-xz -dc stock/vbmeta.img.xz > vbmeta.img
-```
-
-> 按键进不了 bootloader 时用命令进入：系统或 recovery 里 `adb reboot bootloader`；已在 fastbootd 里 `fastboot reboot bootloader`。
-
-1. 重启至 bootloader / fastboot 模式：
-
-   ```
-   adb reboot bootloader
-   ```
-
-2. 去除 AVB 校验：
-
-   ```
-   fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
-   ```
-
-3. 刷入 YARP 镜像：
-
-   ```
-   fastboot flash vendor_boot vendor_boot_yarp.img
-   ```
-
-4. 重启：
-
-   ```
-   fastboot reboot
-   ```
-
-5. 验证（重启进入 Recovery）：
-
-   ```
-   adb reboot recovery
-   ```
+1.重启至bootloader/fastboot模式（adb reboot bootloader/fastboot）
+2.去除avb（fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img）
+3.刷入yarp镜像（fastboot flash vendor_boot vendor_boot_yarp.img）
+4.重启（fastboot reboot）
+5.见效（adb reboot recovery）
 
 回退原厂：
 
