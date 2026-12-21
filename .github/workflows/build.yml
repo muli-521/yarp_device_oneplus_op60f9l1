@@ -47,7 +47,7 @@ jobs:
           swapon --show || true
           free -h
           sudo rm -f /swapfile-ci
-          sudo fallocate -l 12G /swapfile-ci || sudo dd if=/dev/zero of=/swapfile-ci bs=1M count=12288 status=none
+          sudo fallocate -l 16G /swapfile-ci || sudo dd if=/dev/zero of=/swapfile-ci bs=1M count=16384 status=none
           sudo chmod 600 /swapfile-ci
           sudo mkswap /swapfile-ci
           sudo swapon /swapfile-ci
@@ -110,7 +110,9 @@ jobs:
           cd "$TWRP_SOURCE"
           source build/envsetup.sh
           lunch twrp_op60f9l1-bp2a-eng
-          m -j"$(nproc)" vendorbootimage
+          # Cap parallelism: GitHub runners lose communication (OOM) at -j$(nproc)
+          # on this device tree. -j2 is slower but reliable.
+          m -j2 vendorbootimage
           test -s out/target/product/op60f9l1/vendor_boot.img
           ls -lh out/target/product/op60f9l1/
 
