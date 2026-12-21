@@ -1,4 +1,4 @@
-降低 CI 编译内存压力：并行度 -j$(nproc) 改为 -j2，swap 12G 提到 16G。
-前两次构建（#15/#16）都在编译阶段因 GitHub runner 失联（OOM）失败，不是代码问题。
-镜像内容不变，仍是 TEE 初始化与 FBE 解密修复那一版（设备树 commit e98f8403）。
-/data 解密与震动待本次镜像刷入后真机复验。
+修复 CI 打包失败：仓库此前只有单份 stock/vendor_boot.img.xz，而多版本打包表引用了
+vendor_boot-16.0.8.302.img.xz 与 vendor_boot-15.0.2.104.img.xz（不存在）。现已补齐两份按版本命名的原厂 vendor_boot（Android 16 / ColorOS 15），按每内核版本各出一份镜像。
+同时编译并行度 -j2、swap 16G，解决前两次 runner OOM 失联。
+镜像内容含 TEE 初始化与 FBE 解密修复（设备树 commit e98f8403）。/data 解密与震动待真机复验。
