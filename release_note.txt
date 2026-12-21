@@ -1,4 +1,3 @@
-修复 CI 打包失败：仓库此前只有单份 stock/vendor_boot.img.xz，而多版本打包表引用了
-vendor_boot-16.0.8.302.img.xz 与 vendor_boot-15.0.2.104.img.xz（不存在）。现已补齐两份按版本命名的原厂 vendor_boot（Android 16 / ColorOS 15），按每内核版本各出一份镜像。
-同时编译并行度 -j2、swap 16G，解决前两次 runner OOM 失联。
-镜像内容含 TEE 初始化与 FBE 解密修复（设备树 commit e98f8403）。/data 解密与震动待真机复验。
+CI 稳定性调整：编译并行度从 -j2 改回 -j$(nproc)（#13 成功时用这个；-j2 拖到 46 分钟反而更容易撞 runner 失联），保留 16G swap。
+新增「保存编译中间产物」步骤：编译一成功就把 AOSP vendor_boot.img 上传为 artifact，万一打包失败可直接重打包，不必重编 1 小时。
+#18 仍在编译阶段 runner 失联（非代码问题）。镜像内容不变，含 TEE 初始化与 FBE 解密修复（设备树 e98f8403）。/data 解密与震动待真机复验。

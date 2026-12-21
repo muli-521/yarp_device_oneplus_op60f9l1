@@ -110,11 +110,23 @@ jobs:
           cd "$TWRP_SOURCE"
           source build/envsetup.sh
           lunch twrp_op60f9l1-bp2a-eng
-          # Cap parallelism: GitHub runners lose communication (OOM) at -j$(nproc)
-          # on this device tree. -j2 is slower but reliable.
-          m -j2 vendorbootimage
+          # Use full parallelism: this is the config that succeeded in run #13.
+          # -j2 dragged the build to ~46 min and still hit runner timeouts.
+          m -j"$(nproc)" vendorbootimage
           test -s out/target/product/op60f9l1/vendor_boot.img
           ls -lh out/target/product/op60f9l1/
+
+      # Preserve the expensive build output immediately: if a later packaging
+      # step fails, we can re-pack from this artifact instead of rebuilding.
+      - name: 保存编译中间产物
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yarp-aosp-ramdisk-${{ github.sha }}
+          path: out/target/product/op60f9l1/vendor_boot.img
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 14
 
       - name: Pack YARP for each kernel version
         shell: bash
