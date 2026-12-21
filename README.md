@@ -23,14 +23,14 @@
    - `vendor_boot_yarp.img`：该内核版本的最终镜像
    - `vendor_boot_yarp_aosp.img`：同内容、无 AVB footer，仅供排查
    - `all_img.sha256`：上面两个镜像的 sha256
-4. 构建成功会自动创建/更新每个内核版本的 **Pre-release**（Releases 页）
+4. 构建成功会自动创建/更新 **Pre-release `yarp-pre`**（Releases 页），所有内核版本的镜像都在同一个 Pre-release 里，文件名带固件版本号
 
 ## 内核版本对应关系
 
-| 固件版本 | 内核 | Pre-release |
+| 固件版本 | 内核 | 镜像文件（在 Pre-release `yarp-pre` 里） |
 |---|---|---|
-| PLF110 16.0.8.302（ColorOS 16） | 6.1.157 | `yarp-16.0.8.302-6.1.157` |
-| PLF110 15.0.2.104（ColorOS 15） | 6.1.115 | `yarp-15.0.2.104-6.1.115` |
+| PLF110 16.0.8.302（ColorOS 16） | 6.1.157 | `vendor_boot_yarp_16.0.8.302.img` |
+| PLF110 15.0.2.104（ColorOS 15） | 6.1.115 | `vendor_boot_yarp_15.0.2.104.img` |
 
 **请按自己手机当前的固件版本取对应的那一份**：内核模块带 vermagic，用错内核版本的镜像会加载失败。
 新增内核版本时，把该版本原厂 `vendor_boot.img` 压缩成 `stock/vendor_boot-<固件版本>.img.xz` 放进本仓库，

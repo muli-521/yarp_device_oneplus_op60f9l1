@@ -219,28 +219,35 @@ jobs:
             "16.0.8.302|6.1.157"
             "15.0.2.104|6.1.115"
           )
-          LATEST=""
+          # 一个 Pre-release 收录全部内核版本；文件按固件版本命名区分。
+          : > out/all_img.sha256
           for entry in "${VERSIONS[@]}"; do
             IFS='|' read -r fwver kver <<< "$entry"
             outdir="out/$fwver"
             test -s "$outdir/vendor_boot_yarp.img"
-            [ -z "$LATEST" ] && LATEST="$fwver"
+            cp "$outdir/vendor_boot_yarp.img" "$outdir/vendor_boot_yarp_$fwver.img"
+            cp "$outdir/vendor_boot_yarp_aosp.img" "$outdir/vendor_boot_yarp_aosp_$fwver.img"
+            ( cd "$outdir" && sha256sum "vendor_boot_yarp_$fwver.img" "vendor_boot_yarp_aosp_$fwver.img" >> "$GITHUB_WORKSPACE/out/all_img.sha256" )
+          done
+          cat out/all_img.sha256
 
-            TITLE="YARP 预发布 — 固件 $fwver / 内核 $kver（PLF110 / op60f9l1）"
-            NOTES="本次更新：
+          TITLE="YARP 预发布 — PLF110 / op60f9l1"
+          NOTES="本次更新：
           $CHANGELOG
 
           ---
 
-          每个内核版本一份专属镜像。本镜像对应 **固件 $fwver / 内核 $kver**。
+          一个 Pre-release 收录全部内核版本的镜像，按手机当前固件取对应的一份：
 
-          内核模块、first-stage fstab、DTB 与 AVB 参数均取自该版本原厂 vendor_boot；
+          - 固件 **16.0.8.302**（Android 16，内核 6.1.157）：
+            \`vendor_boot_yarp_16.0.8.302.img\`（刷这个） / \`vendor_boot_yarp_aosp_16.0.8.302.img\`（仅供排查）
+          - 固件 **15.0.2.104**（ColorOS 15，内核 6.1.115）：
+            \`vendor_boot_yarp_15.0.2.104.img\`（刷这个） / \`vendor_boot_yarp_aosp_15.0.2.104.img\`（仅供排查）
+
+          \`all_img.sha256\`：全部镜像的 sha256。
+
+          内核模块、first-stage fstab、DTB 与 AVB 参数均取自对应版本原厂 vendor_boot；
           recovery 分片为同一次编译的 YARP（功能完整）。
-
-          附件：
-          - vendor_boot_yarp.img：最终镜像（刷这个）
-          - vendor_boot_yarp_aosp.img：同内容、无 AVB footer，仅供排查
-          - all_img.sha256：上面两个镜像的 sha256
 
           刷入（只刷当前槽）：
 
@@ -264,22 +271,19 @@ jobs:
           提交: ${{ github.sha }}
           构建运行: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
-            TAG="yarp-$fwver-$kver"
-            if gh release view "$TAG" >/dev/null 2>&1; then
-              gh release upload "$TAG" \
-                "$outdir/vendor_boot_yarp.img" \
-                "$outdir/vendor_boot_yarp_aosp.img" \
-                "$outdir/all_img.sha256" --clobber
-              gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --prerelease
-            else
-              gh release create "$TAG" \
-                --repo "${{ github.repository }}" \
-                --prerelease \
-                --title "$TITLE" \
-                --notes "$NOTES" \
-                "$outdir/vendor_boot_yarp.img" \
-                "$outdir/vendor_boot_yarp_aosp.img" \
-                "$outdir/all_img.sha256"
-            fi
-            echo "release $TAG ready"
-          done
+          TAG="yarp-pre"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              out/vendor_boot_yarp_*.img \
+              out/all_img.sha256 --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --prerelease
+          else
+            gh release create "$TAG" \
+              --repo "${{ github.repository }}" \
+              --prerelease \
+              --title "$TITLE" \
+              --notes "$NOTES" \
+              out/vendor_boot_yarp_*.img \
+              out/all_img.sha256
+          fi
+          echo "release $TAG ready"
