@@ -1,3 +1,4 @@
-CI 稳定性调整：编译并行度从 -j2 改回 -j$(nproc)（#13 成功时用这个；-j2 拖到 46 分钟反而更容易撞 runner 失联），保留 16G swap。
-新增「保存编译中间产物」步骤：编译一成功就把 AOSP vendor_boot.img 上传为 artifact，万一打包失败可直接重打包，不必重编 1 小时。
-#18 仍在编译阶段 runner 失联（非代码问题）。镜像内容不变，含 TEE 初始化与 FBE 解密修复（设备树 e98f8403）。/data 解密与震动待真机复验。
+修复 /data 解密失败（"凭据不正确"）的两个根因：
+- mobicore 崩溃循环（exit 6）真因：service 里的 priority -20 —— init 先 setuid(system) 再 setpriority，失败触发 LOG(FATAL)，子进程直接退出。去掉 priority 后 TEE daemon 能正常驻留。
+- 解密时序：TWRP 的 DecryptData() 在 twrp.storage.ready=1 后几行就调用，原来靠该属性触发的异步 mount-vendor 来不及把 TEE/KeyMint 拉起来，开机 metadata 解密必然失败。新增 early_tee.sh：在 on post-fs-data（on boot 启动 recovery 之前）同步挂 persist、起 mobicore、等稳定、起 KeyMint/Gatekeeper/keystore2。
+注意按固件版本选镜像：Android 16 用 vendor_boot_yarp_16.0.8.302.img
