@@ -1,4 +1,4 @@
-修复 /data 解密失败（"凭据不正确"）的两个根因：
-- mobicore 崩溃循环（exit 6）真因：service 里的 priority -20 —— init 先 setuid(system) 再 setpriority，失败触发 LOG(FATAL)，子进程直接退出。去掉 priority 后 TEE daemon 能正常驻留。
-- 解密时序：TWRP 的 DecryptData() 在 twrp.storage.ready=1 后几行就调用，原来靠该属性触发的异步 mount-vendor 来不及把 TEE/KeyMint 拉起来，开机 metadata 解密必然失败。新增 early_tee.sh：在 on post-fs-data（on boot 启动 recovery 之前）同步挂 persist、起 mobicore、等稳定、起 KeyMint/Gatekeeper/keystore2。
-注意按固件版本选镜像：Android 16 用 vendor_boot_yarp_16.0.8.302.img
+本次改动：
+- 打包方式回退为与能开机的 yarp-pre-13 相同的 aosp 方式（设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB，再按各固件原厂 AVB salt/fingerprint 重封 footer），放弃导致无限重启的 cross 打包（裁剪各固件 stock platform）。两个文件的基础镜像同源，AVB 参数按对应固件生成。
+- 补带上一轮未能构建成功的两项解密修复：mobicore service 的 "priority -20" 导致 init setpriority 失败退出（已删除）；新增 early_tee.sh，在 on post-fs-data 同步拉起 persist/mobicore/KeyMint/Gatekeeper/keystore2，解决 DecryptData 时序问题。
+- 上次失败是 GitHub runner 在编译阶段掉线（疑似 OOM），非代码问题，本次重试。

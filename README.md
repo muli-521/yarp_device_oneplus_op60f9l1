@@ -25,15 +25,16 @@
    - `all_img.sha256`：上面两个镜像的 sha256
 4. 构建成功会自动创建/更新 **Pre-release `yarp-pre`**（Releases 页），所有内核版本的镜像都在同一个 Pre-release 里，文件名带固件版本号
 
-## 内核版本对应关系
+## 固件对应关系
 
 | 固件版本 | 内核 | 镜像文件（在 Pre-release `yarp-pre` 里） |
 |---|---|---|
 | PLF110 16.0.8.302（ColorOS 16） | 6.1.157 | `vendor_boot_yarp_16.0.8.302.img` |
 | PLF110 15.0.2.104（ColorOS 15） | 6.1.115 | `vendor_boot_yarp_15.0.2.104.img` |
 
-**请按自己手机当前的固件版本取对应的那一份**：内核模块带 vermagic，用错内核版本的镜像会加载失败。
-新增内核版本时，把该版本原厂 `vendor_boot.img` 压缩成 `stock/vendor_boot-<固件版本>.img.xz` 放进本仓库，
+两个镜像的基础内容相同（设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB），
+仅 AVB footer 的 salt/fingerprint 按各自固件原厂 vendor_boot 生成；按手机当前固件取对应文件即可。
+新增固件版本时，把该版本原厂 `vendor_boot.img` 压缩成 `stock/vendor_boot-<固件版本>.img.xz` 放进本仓库，
 并在 `.github/workflows/build.yml` 的 `VERSIONS` 列表里加一行 `<固件版本>|<内核版本>|vendor_boot-<固件版本>.img.xz`，CI 会自动多产出一份镜像。
 
 ## 刷入教程

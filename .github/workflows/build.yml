@@ -144,10 +144,13 @@ jobs:
           chmod +x "$HOME/bin/avbtool"
           export PATH="$HOME/bin:$PATH"
 
-          # One image per kernel version: the stock vendor_boot of that firmware
-          # supplies the platform fragment (kernel modules + first-stage fstab),
-          # the DTB and the AVB parameters; the recovery fragment is the very
-          # same YARP build for every version.
+          # Same structure as the known-good run #13 image: the AOSP-built
+          # vendor_boot (prebuilt platform + YARP recovery fragment + prebuilt
+          # DTB) sealed with each firmware's own stock AVB salt/fingerprint and
+          # partition size.
+          # The earlier "cross" experiment (trimmed stock platform + stock DTB
+          # per firmware) boot-looped on 16.0.8.302 and broke normal system boot
+          # with the 15.0.2.104 variant, so it is reverted.
           #   <firmware version>|<kernel version>|<stock vendor_boot file>
           VERSIONS=(
             "16.0.8.302|6.1.157|vendor_boot-16.0.8.302.img.xz"
@@ -168,11 +171,12 @@ jobs:
             test "$(stat -c %s "$stock_img")" = "67108864"
 
             python3 device/oneplus/op60f9l1/tools/pack_vendor_boot.py \
-              --mode cross \
+              --mode aosp \
               --stock "$stock_img" \
               --recovery "$AOSP_IMG" \
-              --out "$outdir/vendor_boot_yarp.img" \
-              --out-aosp "$outdir/vendor_boot_yarp_aosp.img"
+              --out "$outdir/vendor_boot_yarp.img"
+            # Same as run #13: the AOSP-built vendor_boot without AVB footer.
+            cp "$AOSP_IMG" "$outdir/vendor_boot_yarp_aosp.img"
 
             {
               echo "### firmware $fwver / kernel $kver"
