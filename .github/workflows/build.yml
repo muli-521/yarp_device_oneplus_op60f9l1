@@ -123,7 +123,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: yarp-aosp-ramdisk-${{ github.sha }}
-          path: out/target/product/op60f9l1/vendor_boot.img
+          path: ${{ env.TWRP_SOURCE }}/out/target/product/op60f9l1/vendor_boot.img
           if-no-files-found: warn
           compression-level: 0
           retention-days: 14
@@ -250,8 +250,8 @@ jobs:
 
           \`all_img.sha256\`：全部镜像的 sha256。
 
-          内核模块、first-stage fstab、DTB 与 AVB 参数均取自对应版本原厂 vendor_boot；
-          recovery 分片为同一次编译的 YARP（功能完整）。
+          两个镜像的基础内容相同（设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB），
+          仅 AVB footer 的 salt/fingerprint 按对应版本原厂 vendor_boot 重算。
 
           刷入（只刷当前槽）：
 
@@ -275,11 +275,19 @@ jobs:
           提交: ${{ github.sha }}
           构建运行: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
+          # Upload the renames inside out/<firmware>/ (the glob in the repo root
+          # out/ matched nothing, which is what broke run #21's release step).
+          ASSETS=()
+          for entry in "${VERSIONS[@]}"; do
+            IFS='|' read -r fwver kver <<< "$entry"
+            ASSETS+=("out/$fwver/vendor_boot_yarp_$fwver.img"
+                     "out/$fwver/vendor_boot_yarp_aosp_$fwver.img")
+          done
+          ASSETS+=("out/all_img.sha256")
+
           TAG="yarp-pre"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" \
-              out/vendor_boot_yarp_*.img \
-              out/all_img.sha256 --clobber
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --prerelease
           else
             gh release create "$TAG" \
@@ -287,7 +295,6 @@ jobs:
               --prerelease \
               --title "$TITLE" \
               --notes "$NOTES" \
-              out/vendor_boot_yarp_*.img \
-              out/all_img.sha256
+              "${ASSETS[@]}"
           fi
           echo "release $TAG ready"

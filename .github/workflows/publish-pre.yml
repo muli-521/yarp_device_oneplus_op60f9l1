@@ -1,0 +1,105 @@
+name: Publish yarp-pre from an existing run's artifact
+
+# 一次性运维：把某次成功 run 的 artifact（编译+打包已完成、只是最后发布步骤
+# 因路径 glob 失败）重新命名并上传到 yarp-pre、更新简介，避免重编。
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run ID whose yarp-op60f9l1-<sha> artifact should be published"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Publish artifact to yarp-pre
+        run: |
+          set -euo pipefail
+          RUN="${{ inputs.run_id }}"
+          SHA="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)"
+          echo "run=$RUN sha=$SHA"
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "yarp-op60f9l1-$SHA" -D dl
+          ls -laR dl | head -40
+          cp -r dl/out ./out
+
+          FWS=("16.0.8.302" "15.0.2.104")
+          for fw in "${FWS[@]}"; do
+            test -s "out/$fw/vendor_boot_yarp.img"
+            cp "out/$fw/vendor_boot_yarp.img" "out/$fw/vendor_boot_yarp_$fw.img"
+            cp "out/$fw/vendor_boot_yarp_aosp.img" "out/$fw/vendor_boot_yarp_aosp_$fw.img"
+          done
+
+          : > out/all_img.sha256
+          for fw in "${FWS[@]}"; do
+            ( cd "out/$fw" && sha256sum "vendor_boot_yarp_$fw.img" "vendor_boot_yarp_aosp_$fw.img" ) >> out/all_img.sha256
+          done
+          cat out/all_img.sha256
+
+          NOTE="$(cat release_note.txt)"
+          TITLE="YARP 预发布 — PLF110 / op60f9l1"
+          NOTES="本次更新：
+          $NOTE
+
+          ---
+
+          一个 Pre-release 收录全部内核版本的镜像，按手机当前固件取对应的一份：
+
+          - 固件 **16.0.8.302**（Android 16，内核 6.1.157）：
+            \`vendor_boot_yarp_16.0.8.302.img\`（刷这个） / \`vendor_boot_yarp_aosp_16.0.8.302.img\`（仅供排查）
+          - 固件 **15.0.2.104**（ColorOS 15，内核 6.1.115）：
+            \`vendor_boot_yarp_15.0.2.104.img\`（刷这个） / \`vendor_boot_yarp_aosp_15.0.2.104.img\`（仅供排查）
+
+          \`all_img.sha256\`：全部镜像的 sha256。
+
+          两个镜像的基础内容相同（设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB），
+          仅 AVB footer 的 salt/fingerprint 按对应版本原厂 vendor_boot 重算。
+
+          刷入（只刷当前槽）：
+
+          \`\`\`
+          1. 重启至 bootloader/fastboot 模式
+             adb reboot bootloader
+
+          2. 去除 avb
+             fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
+
+          3. 刷入 yarp 镜像
+             fastboot flash vendor_boot vendor_boot_yarp.img
+
+          4. 重启
+             fastboot reboot
+
+          5. 见效
+             adb reboot recovery
+          \`\`\`
+
+          提交: $SHA
+          构建运行: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN"
+
+          ASSETS=()
+          for fw in "${FWS[@]}"; do
+            ASSETS+=("out/$fw/vendor_boot_yarp_$fw.img" "out/$fw/vendor_boot_yarp_aosp_$fw.img")
+          done
+          ASSETS+=("out/all_img.sha256")
+
+          TAG="yarp-pre"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" -R "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES" --prerelease
+          else
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --prerelease --title "$TITLE" --notes "$NOTES" "${ASSETS[@]}"
+          fi
+          echo "published $TAG"
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
