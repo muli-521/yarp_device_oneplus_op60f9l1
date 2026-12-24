@@ -32,7 +32,7 @@ jobs:
           echo "run=$RUN sha=$SHA"
           gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "yarp-op60f9l1-$SHA" -D dl
           ls -laR dl | head -40
-          cp -r dl/out ./out
+          mkdir -p out && cp -r dl/* ./out/
 
           FWS=("16.0.8.302" "15.0.2.104")
           for fw in "${FWS[@]}"; do
