@@ -16,7 +16,7 @@
 - [✓] 震动（点击震动反馈）：正常
 - [ ] MTP / USB-OTG：待验证
 
-> 状态：**正在适配所有版本中**，各固件版本对应的镜像会陆续加入同一个 Pre-release `yarp-pre`。
+> 状态：**正在适配所有版本中**，各固件版本对应的镜像会陆续加入同一个 Pre-release `yarp-pre-20261226`。
 
 ## 如何构建
 
@@ -26,11 +26,11 @@
    - `vendor_boot_yarp.img`：该内核版本的最终镜像
    - `vendor_boot_yarp_aosp.img`：同内容、无 AVB footer，仅供排查
    - `all_img.sha256`：上面两个镜像的 sha256
-4. 构建成功会自动创建/更新 **Pre-release `yarp-pre`**（Releases 页），所有内核版本的镜像都在同一个 Pre-release 里，文件名带固件版本号
+4. 构建成功会自动创建/更新 **Pre-release `yarp-pre-20261226`**（Releases 页），所有内核版本的镜像都在同一个 Pre-release 里，文件名带固件版本号
 
 ## 固件对应关系
 
-| 固件版本 | 内核 | 镜像文件（在 Pre-release `yarp-pre` 里） |
+| 固件版本 | 内核 | 镜像文件（在 Pre-release `yarp-pre-20261226` 里） |
 |---|---|---|
 | PLF110 16.0.8.302（ColorOS 16） | 6.1.157 | `vendor_boot_yarp_16.0.8.302.img` |
 | PLF110 15.0.2.104（ColorOS 15） | 6.1.115 | `vendor_boot_yarp_15.0.2.104.img` |
