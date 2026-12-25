@@ -286,9 +286,12 @@ jobs:
           ASSETS+=("out/all_img.sha256")
 
           TAG="yarp-pre"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${ASSETS[@]}" --clobber
-            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --prerelease
+          # gh release 子命令默认按当前目录的 git 仓库找 repo，而这一步不在 git
+          # 仓库里（run #23 就是因此 view 失败、走了 create 分支报 tag 已存在）。
+          # 所以每个子命令都显式带 --repo。
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --repo "${{ github.repository }}" --clobber
+            gh release edit "$TAG" --repo "${{ github.repository }}" --title "$TITLE" --notes "$NOTES" --prerelease
           else
             gh release create "$TAG" \
               --repo "${{ github.repository }}" \
