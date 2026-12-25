@@ -1,7 +1,6 @@
-本次改动（/data 解密仍失败的第二层原因）：
-- 上一版已修好 KeyMint 初始化（KeyMint HAL 能读到 ro.vendor.build.security_patch），recovery 里 keystore_cli_v2 生成密钥已是 success；但解密 /data 时 keystore2 仍报错，这次抓 logcat 定位到真正卡点：
-  - 用 metadata 密钥的 keyblob 调 keystore2 的 begin/upgradeKey：TEE 先返回 KEY_REQUIRES_UPGRADE(-62)，keystore2 随即调 upgradeKey 拿回 INVALID_ARGUMENT(-38) → "decryptWithKeystoreKey failed" → metadata 未解密。
-  - 原因：Trustonic KeyMint HAL 用 ro.build.version.security_patch 算 os_patchlevel，TWRP 构建默认是 2025-06-05，而原厂 16.0.8.302 系统是 2026-06-01。keyblob 绑定的是原厂（更高）的 patchlevel，recovery 这边版本信息偏低 → 需要升级，但 TEE 拒绝降级重绑 → 失败。
-  - 修法：device.mk 里用 PRODUCT_PROPERTY_OVERRIDES 把 ro.build.version.security_patch 覆盖为 2026-06-01（与原厂一致），使 HAL 的 VersionInfo 与 keyblob 匹配，begin 直接通过、不再触发 upgradeKey。
-- 上一版的修复都保留：early_tee.sh 用 su seclabel 启动、按 by-name 挂载 vendor/odm/vendor_dlkm/odm_dlkm、/mnt/vendor/persist overlay+bind、mount-vendor/trustonic-start 加 oneshot、VENDOR_SECURITY_PATCH=2026-06-01。
-- 震动仍未修复：震动 HAL (vendor.oplus.hardware.vibrator-service) 收到 on() 后报 "vibrator device is unknown"。内核里 /sys/class/leds/vibrator/brightness 可驱动震动，正在定位 HAL 认不出设备类型的原因。
+本次改动（/data 解密已完成，继续修震动）：
+- /data 解密已确认可用：上一版把 ro.build.version.security_patch 覆盖为原厂 16.0.8.302 的 2026-06-01 后，metadata key 的 keyblob 版本信息与 KeyMint HAL 匹配，不再触发 KEY_REQUIRES_UPGRADE/upgradeKey INVALID_ARGUMENT，metadata 可正常解密。
+- 震动（第一版 vibrator_touchd 脉冲太短）：
+  - 现象：recovery 里新的 vibrator_touchd 已在运行且 sysfs 写入生效（dmesg 出现成对的 vibr_enable/vibr_disable），但 30ms 脉冲电机还没起转，感觉不到；把 /sys/class/leds/vibrator/brightness 拉高持续 100ms 以上时有明显震动。
+  - 修法：vibrator_touchd 默认脉宽 30ms → 100ms，并加 60ms 去抖（一次按压只震一下）；同时支持运行时调脉宽：向 /tmp/vibrator_touchd_ms 写入毫秒数（10~1000），下次按压即生效，方便不改镜像微调。
+- 其它保留：/data 解密相关（VENDOR_SECURITY_PATCH=2026-06-01、ro.build.version.security_patch=2026-06-01、early_tee.sh su seclabel、by-name 挂载 vendor/odm/vendor_dlkm/odm_dlkm、/mnt/vendor/persist overlay+bind、mount-vendor/trustonic-start oneshot）。
