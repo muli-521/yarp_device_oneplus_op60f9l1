@@ -1,4 +1,5 @@
-本次改动：
-- 打包方式回退为与能开机的 yarp-pre-13 相同的 aosp 方式（设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB，再按各固件原厂 AVB salt/fingerprint 重封 footer），放弃导致无限重启的 cross 打包（裁剪各固件 stock platform）。两个文件的基础镜像同源，AVB 参数按对应固件生成。
-- 补带上一轮未能构建成功的两项解密修复：mobicore service 的 "priority -20" 导致 init setpriority 失败退出（已删除）；新增 early_tee.sh，在 on post-fs-data 同步拉起 persist/mobicore/KeyMint/Gatekeeper/keystore2，解决 DecryptData 时序问题。
-- 上次失败是 GitHub runner 在编译阶段掉线（疑似 OOM），非代码问题，本次重试。
+本次改动（针对"仍无法解密 /data、无震动"）：
+- 找到 /data 解密失败真正根因（用 logd+logcat 抓到的）：Trustonic KeyMint HAL 的 HAL_Configure() 需要读 ro.vendor.build.security_patch，而 TWRP recovery 不加载 vendor build.prop 导致该属性为空，报 "Failed to read version info." → 会话句柄无效 → keystore2 所有操作 SECURE_HW_COMMUNICATION_FAILED(-49) → metadata 解密失败。已在 device.mk 里写入原厂 vendor 的值 (2026-06-01)。
+- early_tee.sh 之前根本没执行：on post-fs-data 里的 exec 没写 seclabel，init 在 permissive 下也拒绝（no domain transition）。已改成 exec u:r:su:s0 -- /system/bin/sh /early_tee.sh，TEE/KeyMint/Gatekeeper/keystore2 会在 recovery 启动前就绪。
+- mount_vendor.sh 挂错分区：把 dm-3/dm-2 当成 vendor/odm（实际是 my_company/my_carrier），/mnt/odm 没有 vibrator HAL、/mnt/vendor 也不是真 vendor。改为按 by-name(vendor/odm/vendor_dlkm/odm_dlkm) 挂载；另给 /mnt/vendor/persist 做 overlay+bind（KeyMint HAL 会读 /mnt/vendor/persist/keybox）。
+- mount-vendor / trustonic-start 服务加 oneshot，避免每 5 秒被重启、反复叠挂载。
