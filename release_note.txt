@@ -1,5 +1,7 @@
-本次改动（针对"仍无法解密 /data、无震动"）：
-- 找到 /data 解密失败真正根因（用 logd+logcat 抓到的）：Trustonic KeyMint HAL 的 HAL_Configure() 需要读 ro.vendor.build.security_patch，而 TWRP recovery 不加载 vendor build.prop 导致该属性为空，报 "Failed to read version info." → 会话句柄无效 → keystore2 所有操作 SECURE_HW_COMMUNICATION_FAILED(-49) → metadata 解密失败。已在 BoardConfig.mk 用 VENDOR_SECURITY_PATCH 写入原厂 vendor 的值 (2026-06-01)（改用构建变量而不是 PRODUCT_PROPERTY_OVERRIDES，否则会和系统自动生成的空值重复、post_process_props 直接报错）。
-- early_tee.sh 之前根本没执行：on post-fs-data 里的 exec 没写 seclabel，init 在 permissive 下也拒绝（no domain transition）。已改成 exec u:r:su:s0 -- /system/bin/sh /early_tee.sh，TEE/KeyMint/Gatekeeper/keystore2 会在 recovery 启动前就绪。
-- mount_vendor.sh 挂错分区：把 dm-3/dm-2 当成 vendor/odm（实际是 my_company/my_carrier），/mnt/odm 没有 vibrator HAL、/mnt/vendor 也不是真 vendor。改为按 by-name(vendor/odm/vendor_dlkm/odm_dlkm) 挂载；另给 /mnt/vendor/persist 做 overlay+bind（KeyMint HAL 会读 /mnt/vendor/persist/keybox）。
-- mount-vendor / trustonic-start 服务加 oneshot，避免每 5 秒被重启、反复叠挂载。
+本次改动（/data 解密仍失败的第二层原因）：
+- 上一版已修好 KeyMint 初始化（KeyMint HAL 能读到 ro.vendor.build.security_patch），recovery 里 keystore_cli_v2 生成密钥已是 success；但解密 /data 时 keystore2 仍报错，这次抓 logcat 定位到真正卡点：
+  - 用 metadata 密钥的 keyblob 调 keystore2 的 begin/upgradeKey：TEE 先返回 KEY_REQUIRES_UPGRADE(-62)，keystore2 随即调 upgradeKey 拿回 INVALID_ARGUMENT(-38) → "decryptWithKeystoreKey failed" → metadata 未解密。
+  - 原因：Trustonic KeyMint HAL 用 ro.build.version.security_patch 算 os_patchlevel，TWRP 构建默认是 2025-06-05，而原厂 16.0.8.302 系统是 2026-06-01。keyblob 绑定的是原厂（更高）的 patchlevel，recovery 这边版本信息偏低 → 需要升级，但 TEE 拒绝降级重绑 → 失败。
+  - 修法：device.mk 里用 PRODUCT_PROPERTY_OVERRIDES 把 ro.build.version.security_patch 覆盖为 2026-06-01（与原厂一致），使 HAL 的 VersionInfo 与 keyblob 匹配，begin 直接通过、不再触发 upgradeKey。
+- 上一版的修复都保留：early_tee.sh 用 su seclabel 启动、按 by-name 挂载 vendor/odm/vendor_dlkm/odm_dlkm、/mnt/vendor/persist overlay+bind、mount-vendor/trustonic-start 加 oneshot、VENDOR_SECURITY_PATCH=2026-06-01。
+- 震动仍未修复：震动 HAL (vendor.oplus.hardware.vibrator-service) 收到 on() 后报 "vibrator device is unknown"。内核里 /sys/class/leds/vibrator/brightness 可驱动震动，正在定位 HAL 认不出设备类型的原因。
