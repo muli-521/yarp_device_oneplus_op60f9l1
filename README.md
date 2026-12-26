@@ -14,7 +14,8 @@
 - [✓] 触摸（Synaptics S3910 / FocalTech FT3683G）：正常
 - [✓] /data 解密（Trustonic KeyMint 3 + FBE + metadata 加密）：正常
 - [✓] 震动（点击震动反馈）：正常
-- [ ] MTP / USB-OTG：待验证
+- [✓] MTP：正常
+- [ ] USB-OTG：无设备测试
 
 > 状态：**正在适配所有版本中**，各固件版本对应的镜像会陆续加入同一个 Pre-release `yarp-pre-20261226`。
 
