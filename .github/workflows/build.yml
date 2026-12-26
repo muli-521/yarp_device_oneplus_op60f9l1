@@ -235,7 +235,7 @@ jobs:
           done
           cat out/all_img.sha256
 
-          TITLE="YARP 预发布 — PLF110 / op60f9l1"
+          TITLE="YARP 预发布 — $CHANGELOG"
           NOTES="本次更新：
           $CHANGELOG
 
@@ -285,19 +285,13 @@ jobs:
           done
           ASSETS+=("out/all_img.sha256")
 
-          TAG="yarp-pre-20261226"
-          # gh release 子命令默认按当前目录的 git 仓库找 repo，而这一步不在 git
-          # 仓库里（run #23 就是因此 view 失败、走了 create 分支报 tag 已存在）。
-          # 所以每个子命令都显式带 --repo。
-          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${ASSETS[@]}" --repo "${{ github.repository }}" --clobber
-            gh release edit "$TAG" --repo "${{ github.repository }}" --title "$TITLE" --notes "$NOTES" --prerelease
-          else
-            gh release create "$TAG" \
-              --repo "${{ github.repository }}" \
-              --prerelease \
-              --title "$TITLE" \
-              --notes "$NOTES" \
-              "${ASSETS[@]}"
-          fi
+          # 每次构建发一个全新的 pre-release：TAG 含时间戳，绝不覆盖旧版。
+          # gh release 子命令默认按当前目录的 git 仓库找 repo，所以显式带 --repo。
+          TAG="yarp-pre-$(date +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" \
+            --repo "${{ github.repository }}" \
+            --prerelease \
+            --title "$TITLE" \
+            --notes "$NOTES" \
+            "${ASSETS[@]}"
           echo "release $TAG ready"

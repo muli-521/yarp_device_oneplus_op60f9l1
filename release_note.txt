@@ -1,8 +1,1 @@
-本次更新（/data 解密 与 震动 均已可用；震动改 150ms 并接入 TWRP 设置）：
-- /data 解密：已修复可用。metadata 密钥的 keyblob 版本信息与 KeyMint HAL 匹配（ro.build.version.security_patch 用原厂 16.0.8.302 的 2026-06-01；另 VENDOR_SECURITY_PATCH=2026-06-01、early_tee.sh 以 su seclabel 启动、按 by-name 挂载 vendor/odm 等）。
-- 震动：已可用。
-  - 默认脉宽从 100ms 提到 150ms（这颗 regulator 直驱的 ERM 电机需要约 150ms 才起转、有体感）。
-  - 接入 TWRP 设置里的震动滑条：vibrator_touchd 每次触摸读取 /mnt/vendor/persist/TWRP/.twrp_settings 中的 tw_button_vibrate，实际脉冲 = 设置值 + 70ms（默认滑条 80 → 150ms；滑条调到 0 则不震；tw_disable_haptics 非 0 也生效）。
-  - 运行时调试仍可用：向 /tmp/vibrator_touchd_ms 写毫秒数（0 关闭），优先级最高。
-
-注意：正在适配所有版本中，各固件版本对应的镜像会陆续加入本 Pre-release。
+试图修复fbd无震动，修复fbd无法刷写频段分区
