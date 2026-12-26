@@ -99,6 +99,11 @@ jobs:
           git clone --depth 1 https://github.com/muli-521/android_device_oneplus_op60f9l1.git "$TWRP_SOURCE/device/oneplus/op60f9l1"
           ls -la "$TWRP_SOURCE/device/oneplus/op60f9l1"
 
+      - name: Patch TWRP source (unmap /mnt dynamic partitions)
+        run: |
+          set -e
+          python3 "$DEVICE_REPO/patch_twrp.py" "$TWRP_SOURCE/bootable/recovery/partitionmanager.cpp"
+
       - name: Build YARP vendor_boot image
         shell: bash
         env:
