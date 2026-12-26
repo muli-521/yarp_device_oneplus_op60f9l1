@@ -1,1 +1,1 @@
-试图修复 16.1 解密失败：动态版本信息改到 early_tee 启动 KeyMint HAL 之前读取并覆盖（release / security_patch / vendor.security_patch）
+试图修复 ColorOS 17 解密失败：KeyMint HAL 改由 trustonic_start.sh 在动态覆盖版本信息后启动，TWRP 解密前等待 tee_ready 标志
