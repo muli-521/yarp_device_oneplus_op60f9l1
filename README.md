@@ -17,27 +17,27 @@
 - [✓] MTP：正常
 - [ ] USB-OTG：无设备测试
 
-> 状态：**正在适配所有版本中**，各固件版本对应的镜像会陆续加入同一个 Pre-release `yarp-pre-20261226`。
+> 状态：**正在适配所有版本中**，各内核版本的镜像会随每次构建发布到该次构建的 Pre-release 中（tag 带时间戳）。
 
 ## 如何构建
 
 1. 打开 **Actions** → `Build YARP for OnePlus Ace 5 Racing (PLF110 / op60f9l1)` → **Run workflow**
 2. 等待约 40–100 分钟（会同步 TWRP-Test `twrp-16.0` 源码、编译一次 YARP，再按内核版本分别打包）
-3. 在运行页面底部下载 **Artifacts**：`yarp-op60f9l1-<sha>.zip`，内含每个内核版本一个目录，目录里三个文件（不压缩）
+3. 在运行页面底部下载 **Artifacts**：`yarp-op60f9l1-<sha>.zip`，内含每个内核版本一个目录（目录名即内核版本，如 `6.1.157`），目录里三个文件（不压缩）
    - `vendor_boot_yarp.img`：该内核版本的最终镜像
    - `vendor_boot_yarp_aosp.img`：同内容、无 AVB footer，仅供排查
    - `all_img.sha256`：上面两个镜像的 sha256
-4. 构建成功会自动创建/更新 **Pre-release `yarp-pre-20261226`**（Releases 页），所有内核版本的镜像都在同一个 Pre-release 里，文件名带固件版本号
+4. 构建成功会自动创建一个新的 **Pre-release**（Releases 页，tag 带构建时间戳，每次构建一个），所有内核版本的镜像都在同一个 Pre-release 里，文件名带内核版本号（如 `vendor_boot_yarp_6.1.157.img`）
 
-## 固件对应关系
+## 内核对应关系
 
-| 固件版本 | 内核 | 镜像文件（在 Pre-release `yarp-pre-20261226` 里） |
+| 内核版本 | 对应固件 | 镜像文件（在 Pre-release 里） |
 |---|---|---|
-| PLF110 16.0.8.302（ColorOS 16） | 6.1.157 | `vendor_boot_yarp_16.0.8.302.img` |
-| PLF110 15.0.2.104（ColorOS 15） | 6.1.115 | `vendor_boot_yarp_15.0.2.104.img` |
+| 6.1.157 | PLF110 16.0.8.302（Android 16 / ColorOS 16） | `vendor_boot_yarp_6.1.157.img` |
+| 6.1.115 | PLF110 15.0.2.104（Android 15 / ColorOS 15） | `vendor_boot_yarp_6.1.115.img` |
 
 两个镜像的基础内容相同（设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB），
-仅 AVB footer 的 salt/fingerprint 按各自固件原厂 vendor_boot 生成；按手机当前固件取对应文件即可。
+仅 AVB footer 的 salt/fingerprint 按各自固件原厂 vendor_boot 生成；按手机当前内核版本取对应文件即可。
 新增固件版本时，把该版本原厂 `vendor_boot.img` 压缩成 `stock/vendor_boot-<固件版本>.img.xz` 放进本仓库，
 并在 `.github/workflows/build.yml` 的 `VERSIONS` 列表里加一行 `<固件版本>|<内核版本>|vendor_boot-<固件版本>.img.xz`，CI 会自动多产出一份镜像。
 
