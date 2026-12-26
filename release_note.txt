@@ -1,1 +1,1 @@
-试图修复 16.0.9 解密失败（security_patch / vendor.security_patch 改为 2026-07-01）
+试图修复 16.0.9 解密失败：补丁日期改为运行时从 system/vendor 动态读取（不再写死，后续 OTA 无需改代码）
