@@ -52,14 +52,13 @@
 3. 刷入 yarp 镜像
    fastboot flash vendor_boot vendor_boot_yarp.img
 
-4. 重启
-   fastboot reboot
-
-5. 见效
-   adb reboot recovery
+4. 重启并进入 recovery
+   fastboot reboot recovery
 ```
 
 （本机没有 `recovery` 分区，不要执行 `fastboot flash recovery`；不要刷 `boot`、`init_boot`、`dtbo`。）
+
+> 以上操作建议使用 platform-tools（`adb` / `fastboot`）。
 
 ## 注意事项
 
