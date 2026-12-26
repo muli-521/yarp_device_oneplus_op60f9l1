@@ -1,1 +1,1 @@
-试图修复 ColorOS 17 解密失败：KeyMint HAL 改由 trustonic_start.sh 在动态覆盖版本信息后启动，TWRP 解密前等待 tee_ready 标志
+试图修复 ColorOS 17 解密失败：KeyMint HAL 改由 trustonic_start.sh 覆盖动态版本信息后启动，TWRP 解密前等待 tee_ready；界面底部代号改为 muli / MT6989T_e，MTP 设备名改为 MTK9400e
