@@ -1,1 +1,1 @@
-试图修复 16.0.9 解密失败：补丁日期与 Android 版本（ro.build.version.release）改为运行时动态读取（后续 OTA / 升级无需改代码）
+试图修复 16.1 解密失败：动态版本信息改到 early_tee 启动 KeyMint HAL 之前读取并覆盖（release / security_patch / vendor.security_patch）
