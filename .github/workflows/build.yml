@@ -265,7 +265,8 @@ jobs:
           \`all_img.sha256\`：全部镜像的 sha256。
 
           Android 15/16 两版共用设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB（仅 AVB footer 的 salt/fingerprint 按各自固件原厂 vendor_boot 重算）。
-          Android 17 与 16 同为 6.1.157 但构建 hash 不同（vermagic 不同），因此用 17 原厂的 platform（裁剪后）+ DTB + 同一份 YARP recovery 分片重新拼装后再封 AVB 尾。
+          Android 17 与 16 同为 6.1.157 但构建 hash 不同（vermagic 不同），因此用 17 原厂的 platform（只保留 .ko + modules 元数据 + first_stage fstab，裁剪后与 prebuilt 布局一致）+ 17 原厂 DTB + 同一份 YARP recovery 分片重新拼装后再封 AVB 尾。
+          注意：本次预发布为测试镜像；刷入前务必先刷 vbmeta 关闭验证（见 README），否则系统会因 AVB 校验无法启动。
 
           提交: ${{ github.sha }}
           构建运行: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
