@@ -8,8 +8,8 @@ Idempotent string edits in bootable/recovery:
  2. twrp.cpp device_label(): the splash bottom device label becomes
     "muli · MT6989T_e" (ro.product.device "op60f9l1" -> muli, model -> MT6989T_e;
     ro.product.model stays MTK9400e for the MTP device name).
- 3. gui2/gui2.cpp: clear the home page heading texts -- title "YARP" -> ""
-    and skip the right-hand version label on the home page.
+
+The home page heading stays untouched (upstream "YARP" / "4.0.0").
 
 Usage: patch_gui.py <TWRP_SOURCE/bootable/recovery>
 """
@@ -42,20 +42,6 @@ PATCHES = [
         '\t}',
         'return "muli · MT6989T_e";',
         'device_label: muli · MT6989T_e',
-    ),
-    (
-        "gui2/gui2.cpp",
-        'create_page_scaffold(page_kind::HOME, true, "YARP", "", 0, transition);',
-        'create_page_scaffold(page_kind::HOME, true, "", "", 0, transition);',
-        'create_page_scaffold(page_kind::HOME, true, "", "", 0, transition);',
-        "home heading title YARP -> empty",
-    ),
-    (
-        "gui2/gui2.cpp",
-        '  if (is_home && scaffold.heading != nullptr) {',
-        '  if (false && is_home && scaffold.heading != nullptr) {',
-        'if (false && is_home && scaffold.heading != nullptr) {',
-        "home heading: skip right-hand version label",
     ),
 ]
 
