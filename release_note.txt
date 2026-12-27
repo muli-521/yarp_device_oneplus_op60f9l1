@@ -1,1 +1,1 @@
-修复 ColorOS 17 解密失败
+适配 ColorOS 17（platform/DTB 按版本 + 17 解密修复）

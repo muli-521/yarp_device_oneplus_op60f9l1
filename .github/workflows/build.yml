@@ -150,17 +150,17 @@ jobs:
           chmod +x "$HOME/bin/avbtool"
           export PATH="$HOME/bin:$PATH"
 
-          # Same structure as the known-good run #13 image: the AOSP-built
-          # vendor_boot (prebuilt platform + YARP recovery fragment + prebuilt
-          # DTB) sealed with each firmware's own stock AVB salt/fingerprint and
-          # partition size.
-          # The earlier "cross" experiment (trimmed stock platform + stock DTB
-          # per firmware) boot-looped on 16.0.8.302 and broke normal system boot
-          # with the 15.0.2.104 variant, so it is reverted.
-          #   <firmware version>|<kernel version>|<stock vendor_boot file>
+          # 每一版：<固件版本>|<内核 release 短名>|<stock 文件>|<mode>
+          # mode=aosp : AOSP 编出的整包（16.0.8.302 的 platform+DTB）只按原厂 AVB 参数重封尾
+          # mode=cross: 该固件原厂 platform（裁剪为 modules + first_stage）+ 原厂 DTB +
+          #             AOSP 的 YARP recovery 分片重拼后重封 AVB 尾。
+          #   ColorOS 17 内核版本号虽同为 6.1.157，但构建 hash 不同
+          #   (vermagic ga05da223fb30 vs g30aad7550341)，必须用 17 自己的 platform+DTB
+          #   (否则正常启动时模块加载失败 -> PHOENIX 强行重启)。
           VERSIONS=(
-            "16.0.8.302|6.1.157|vendor_boot-16.0.8.302.img.xz"
-            "15.0.2.104|6.1.115|vendor_boot-15.0.2.104.img.xz"
+            "16.0.8.302|6.1.157-g30aad7550341|vendor_boot-16.0.8.302.img.xz|aosp"
+            "15.0.2.104|6.1.115-g66236409fdcb|vendor_boot-15.0.2.104.img.xz|aosp"
+            "17.0.0|6.1.157-ga05da223fb30|vendor_boot-17.0.0.img.xz|cross"
           )
 
           AOSP_IMG="out/target/product/op60f9l1/vendor_boot.img"
@@ -168,8 +168,8 @@ jobs:
 
           mkdir -p "$GITHUB_WORKSPACE/stock" "$GITHUB_WORKSPACE/out"
           for entry in "${VERSIONS[@]}"; do
-            IFS='|' read -r fwver kver stockfile <<< "$entry"
-            echo "=== packing for kernel $kver (firmware $fwver) ==="
+            IFS='|' read -r fwver kver stockfile pmode <<< "$entry"
+            echo "=== packing for kernel $kver (firmware $fwver, mode $pmode) ==="
             outdir="$GITHUB_WORKSPACE/out/$kver"
             mkdir -p "$outdir"
             stock_img="$GITHUB_WORKSPACE/stock/vendor_boot-$fwver.img"
@@ -177,15 +177,16 @@ jobs:
             test "$(stat -c %s "$stock_img")" = "67108864"
 
             python3 device/oneplus/op60f9l1/tools/pack_vendor_boot.py \
-              --mode aosp \
+              --mode "$pmode" \
               --stock "$stock_img" \
               --recovery "$AOSP_IMG" \
-              --out "$outdir/vendor_boot_yarp.img"
-            # Same as run #13: the AOSP-built vendor_boot without AVB footer.
-            cp "$AOSP_IMG" "$outdir/vendor_boot_yarp_aosp.img"
+              --out "$outdir/vendor_boot_yarp.img" \
+              --out-aosp "$outdir/vendor_boot_yarp_aosp.img"
+            # mode=aosp 时 pack 脚本不写 aosp 变体（它本身就是 AOSP 编出的 vendor_boot）。
+            test -s "$outdir/vendor_boot_yarp_aosp.img" || cp "$AOSP_IMG" "$outdir/vendor_boot_yarp_aosp.img"
 
             {
-              echo "### kernel $kver / firmware $fwver"
+              echo "### kernel $kver / firmware $fwver / mode $pmode"
               python3 device/oneplus/op60f9l1/tools/vboot_v4.py info "$outdir/vendor_boot_yarp.img"
               echo
               echo "### AVB info"
@@ -226,8 +227,9 @@ jobs:
           fi
 
           VERSIONS=(
-            "16.0.8.302|6.1.157"
-            "15.0.2.104|6.1.115"
+            "16.0.8.302|6.1.157-g30aad7550341"
+            "15.0.2.104|6.1.115-g66236409fdcb"
+            "17.0.0|6.1.157-ga05da223fb30"
           )
           # 一个 Pre-release 收录全部内核版本；文件按内核版本命名区分。
           : > out/all_img.sha256
@@ -247,17 +249,19 @@ jobs:
 
           ---
 
-          一个 Pre-release 收录全部内核版本的镜像，按手机当前内核版本取对应的一份：
+          一个 Pre-release 收录全部内核构建的镜像，按手机当前内核 release（版本号+构建 hash）取对应的一份：
 
-          - 内核 **6.1.157**（Android 16 / ColorOS 16，固件 16.0.8.302）：
-            \`vendor_boot_yarp_6.1.157.img\`（刷这个） / \`vendor_boot_yarp_aosp_6.1.157.img\`（仅供排查）
-          - 内核 **6.1.115**（Android 15 / ColorOS 15，固件 15.0.2.104）：
-            \`vendor_boot_yarp_6.1.115.img\`（刷这个） / \`vendor_boot_yarp_aosp_6.1.115.img\`（仅供排查）
+          - 内核 **6.1.157-g30aad7550341**（Android 16 / ColorOS 16，固件 16.0.8.302）：
+            \`vendor_boot_yarp_6.1.157-g30aad7550341.img\`（刷这个） / \`vendor_boot_yarp_aosp_6.1.157-g30aad7550341.img\`（仅供排查）
+          - 内核 **6.1.115-g66236409fdcb**（Android 15 / ColorOS 15，固件 15.0.2.104）：
+            \`vendor_boot_yarp_6.1.115-g66236409fdcb.img\`（刷这个） / \`vendor_boot_yarp_aosp_6.1.115-g66236409fdcb.img\`（仅供排查）
+          - 内核 **6.1.157-ga05da223fb30**（Android 17 / ColorOS 17，固件 17.0.0）：
+            \`vendor_boot_yarp_6.1.157-ga05da223fb30.img\`（刷这个） / \`vendor_boot_yarp_aosp_6.1.157-ga05da223fb30.img\`（仅供排查）
 
           \`all_img.sha256\`：全部镜像的 sha256。
 
-          两个镜像的基础内容相同（设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB），
-          仅 AVB footer 的 salt/fingerprint 按对应版本原厂 vendor_boot 重算。
+          ColorOS 16/15 两版共用设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB（仅 AVB footer 的 salt/fingerprint 按各自固件原厂 vendor_boot 重算）。
+          ColorOS 17 是同一内核版本号但不同构建 hash（vermagic 不同），因此用 17 原厂的 platform（裁剪后）+ DTB + 同一份 YARP recovery 分片重新拼装后再封 AVB 尾。
 
           提交: ${{ github.sha }}
           构建运行: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
