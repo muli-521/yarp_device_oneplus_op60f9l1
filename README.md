@@ -33,7 +33,7 @@
 
 | 内核版本 | 参考固件 | 镜像文件（在 Pre-release 里） |
 |---|---|---|
-| 6.1.157 | PLF110 16.0.8.302（Android 16 / ColorOS 16 系） | `vendor_boot_yarp_6.1.157.img` |
+| 6.1.157 | PLF110 16.0.8.302（ColorOS 16 系）/ 17.0.0.101（ColorOS 17 系） | `vendor_boot_yarp_6.1.157.img` |
 | 6.1.115 | PLF110 15.0.2.104（Android 15 / ColorOS 15 系） | `vendor_boot_yarp_6.1.115.img` |
 
 - 每个内核版本只出一个镜像：设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB，
@@ -41,6 +41,10 @@
 - 解密的版本信息（`ro.build.version.release` / `ro.build.version.security_patch` /
   `ro.vendor.build.security_patch`）在 recovery 运行时从当前系统的 build.prop 动态读取并覆盖，
   因此不再针对单个 Android / ColorOS 版本单独适配或出包。
+- **6.1.157 同时适配 ColorOS 16 与 ColorOS 17**：两者内核同为 6.1.157（仅内核 commit 后缀不同，
+  c16 `g30aad7550341` / c17 `ga05da223fb30`），解密版本信息运行时动态读取、AVB 校验刷入前已用
+  `vbmeta` 关闭，因此 6.1.157 镜像在 c16（16.0.8.302）与 c17（17.0.0.101）上通用。镜像以 c16 的
+  prebuilt 模块打包，若在 c17 上遇到模块加载失败（vermagic commit 不匹配），再考虑为 c17 单独出包（mode=cross）。
 - 新增内核版本时，把该版本原厂 `vendor_boot.img` 压缩成 `stock/vendor_boot-<固件版本>.img.xz` 放进本仓库，
   并在 `.github/workflows/build.yml` 的两处 `VERSIONS` 列表里各加一行 `<固件版本>|<内核版本>`（打包处三列），CI 会多产出一份该内核的镜像。
 
