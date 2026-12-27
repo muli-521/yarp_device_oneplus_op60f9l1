@@ -41,7 +41,8 @@
 > 但构建 hash 不同（模块 vermagic 不同），必须各用各的镜像。
 
 - Android 15/16（a15/a16）：设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB，仅 AVB footer 的 salt/fingerprint 按各自固件原厂 vendor_boot 重算（mode=aosp）。
-- Android 17（a17）：用 17 原厂的 platform（裁剪为 modules + first_stage）+ 原厂 DTB + 同一份 YARP recovery 分片重拼后再封 AVB 尾（mode=cross）。
+- Android 17（a17）：用 17 原厂的 platform + 原厂 DTB + 同一份 YARP recovery 分片重拼后再封 AVB 尾（mode=cross）。
+  platform 只保留 `.ko` + `modules.*` 元数据 + `first_stage_ramdisk/fstab.mt6989`（与 prebuilt 布局一致）；若把整个 `first_stage_ramdisk/`（含 fsck.f2fs 等）保留下来会使逻辑镜像涨到 ~65.7MB，超过本机 bootloader 可启动的尺寸上限（62.2MB 已验证可进系统，65.7MB 无法开机）。
 
 新增固件版本时，把该版本原厂 `vendor_boot.img` 压缩成 `stock/vendor_boot-<固件版本>.img.xz` 放进本仓库，
 并在 `.github/workflows/build.yml` 的 `VERSIONS` 列表里加一行
