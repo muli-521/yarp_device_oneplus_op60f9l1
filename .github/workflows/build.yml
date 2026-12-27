@@ -150,17 +150,18 @@ jobs:
           chmod +x "$HOME/bin/avbtool"
           export PATH="$HOME/bin:$PATH"
 
-          # 每一版：<固件版本>|<内核 release 短名>|<stock 文件>|<mode>
+          # 每一版：<固件版本>|<内核版本>|<安卓后缀>|<stock 文件>|<mode>
           # mode=aosp : AOSP 编出的整包（16.0.8.302 的 platform+DTB）只按原厂 AVB 参数重封尾
           # mode=cross: 该固件原厂 platform（裁剪为 modules + first_stage）+ 原厂 DTB +
           #             AOSP 的 YARP recovery 分片重拼后重封 AVB 尾。
           #   ColorOS 17 内核版本号虽同为 6.1.157，但构建 hash 不同
           #   (vermagic ga05da223fb30 vs g30aad7550341)，必须用 17 自己的 platform+DTB
           #   (否则正常启动时模块加载失败 -> PHOENIX 强行重启)。
+          # 产物按 <内核版本>-<安卓后缀>（a16/a17/a15）命名，16 与 17 同为 6.1.157 靠后缀区分。
           VERSIONS=(
-            "16.0.8.302|6.1.157-g30aad7550341|vendor_boot-16.0.8.302.img.xz|aosp"
-            "15.0.2.104|6.1.115-g66236409fdcb|vendor_boot-15.0.2.104.img.xz|aosp"
-            "17.0.0|6.1.157-ga05da223fb30|vendor_boot-17.0.0.img.xz|cross"
+            "16.0.8.302|6.1.157|a16|vendor_boot-16.0.8.302.img.xz|aosp"
+            "15.0.2.104|6.1.115|a15|vendor_boot-15.0.2.104.img.xz|aosp"
+            "17.0.0|6.1.157|a17|vendor_boot-17.0.0.img.xz|cross"
           )
 
           AOSP_IMG="out/target/product/op60f9l1/vendor_boot.img"
@@ -168,9 +169,10 @@ jobs:
 
           mkdir -p "$GITHUB_WORKSPACE/stock" "$GITHUB_WORKSPACE/out"
           for entry in "${VERSIONS[@]}"; do
-            IFS='|' read -r fwver kver stockfile pmode <<< "$entry"
-            echo "=== packing for kernel $kver (firmware $fwver, mode $pmode) ==="
-            outdir="$GITHUB_WORKSPACE/out/$kver"
+            IFS='|' read -r fwver kver asuf stockfile pmode <<< "$entry"
+            key="$kver-$asuf"
+            echo "=== packing $key (firmware $fwver, mode $pmode) ==="
+            outdir="$GITHUB_WORKSPACE/out/$key"
             mkdir -p "$outdir"
             stock_img="$GITHUB_WORKSPACE/stock/vendor_boot-$fwver.img"
             xz -dc "$DEVICE_REPO/stock/$stockfile" > "$stock_img"
@@ -186,7 +188,7 @@ jobs:
             test -s "$outdir/vendor_boot_yarp_aosp.img" || cp "$AOSP_IMG" "$outdir/vendor_boot_yarp_aosp.img"
 
             {
-              echo "### kernel $kver / firmware $fwver / mode $pmode"
+              echo "### kernel $key / firmware $fwver / mode $pmode"
               python3 device/oneplus/op60f9l1/tools/vboot_v4.py info "$outdir/vendor_boot_yarp.img"
               echo
               echo "### AVB info"
@@ -226,20 +228,22 @@ jobs:
             CHANGELOG="（本次未填写实情简写）"
           fi
 
+          # <固件版本>|<内核版本>|<安卓后缀>
           VERSIONS=(
-            "16.0.8.302|6.1.157-g30aad7550341"
-            "15.0.2.104|6.1.115-g66236409fdcb"
-            "17.0.0|6.1.157-ga05da223fb30"
+            "16.0.8.302|6.1.157|a16"
+            "15.0.2.104|6.1.115|a15"
+            "17.0.0|6.1.157|a17"
           )
-          # 一个 Pre-release 收录全部内核版本；文件按内核版本命名区分。
+          # 一个 Pre-release 收录全部版本的镜像；文件按 <内核版本>-<安卓后缀> 命名区分。
           : > out/all_img.sha256
           for entry in "${VERSIONS[@]}"; do
-            IFS='|' read -r fwver kver <<< "$entry"
-            outdir="out/$kver"
+            IFS='|' read -r fwver kver asuf <<< "$entry"
+            key="$kver-$asuf"
+            outdir="out/$key"
             test -s "$outdir/vendor_boot_yarp.img"
-            cp "$outdir/vendor_boot_yarp.img" "$outdir/vendor_boot_yarp_$kver.img"
-            cp "$outdir/vendor_boot_yarp_aosp.img" "$outdir/vendor_boot_yarp_aosp_$kver.img"
-            ( cd "$outdir" && sha256sum "vendor_boot_yarp_$kver.img" "vendor_boot_yarp_aosp_$kver.img" >> "$GITHUB_WORKSPACE/out/all_img.sha256" )
+            cp "$outdir/vendor_boot_yarp.img" "$outdir/vendor_boot_yarp_$key.img"
+            cp "$outdir/vendor_boot_yarp_aosp.img" "$outdir/vendor_boot_yarp_aosp_$key.img"
+            ( cd "$outdir" && sha256sum "vendor_boot_yarp_$key.img" "vendor_boot_yarp_aosp_$key.img" >> "$GITHUB_WORKSPACE/out/all_img.sha256" )
           done
           cat out/all_img.sha256
 
@@ -249,30 +253,31 @@ jobs:
 
           ---
 
-          一个 Pre-release 收录全部内核构建的镜像，按手机当前内核 release（版本号+构建 hash）取对应的一份：
+          一个 Pre-release 收录全部版本的镜像，按手机 Android 版本 + 内核版本取对应的一份：
 
-          - 内核 **6.1.157-g30aad7550341**（Android 16 / ColorOS 16，固件 16.0.8.302）：
-            \`vendor_boot_yarp_6.1.157-g30aad7550341.img\`（刷这个） / \`vendor_boot_yarp_aosp_6.1.157-g30aad7550341.img\`（仅供排查）
-          - 内核 **6.1.115-g66236409fdcb**（Android 15 / ColorOS 15，固件 15.0.2.104）：
-            \`vendor_boot_yarp_6.1.115-g66236409fdcb.img\`（刷这个） / \`vendor_boot_yarp_aosp_6.1.115-g66236409fdcb.img\`（仅供排查）
-          - 内核 **6.1.157-ga05da223fb30**（Android 17 / ColorOS 17，固件 17.0.0）：
-            \`vendor_boot_yarp_6.1.157-ga05da223fb30.img\`（刷这个） / \`vendor_boot_yarp_aosp_6.1.157-ga05da223fb30.img\`（仅供排查）
+          - **Android 15 / ColorOS 15（15.0.2.104，内核 6.1.115）**：
+            \`vendor_boot_yarp_6.1.115-a15.img\`（刷这个） / \`vendor_boot_yarp_aosp_6.1.115-a15.img\`（仅供排查）
+          - **Android 16 / ColorOS 16（16.0.8.302，内核 6.1.157）**：
+            \`vendor_boot_yarp_6.1.157-a16.img\`（刷这个） / \`vendor_boot_yarp_aosp_6.1.157-a16.img\`（仅供排查）
+          - **Android 17 / ColorOS 17（17.0.0，内核 6.1.157）**：
+            \`vendor_boot_yarp_6.1.157-a17.img\`（刷这个） / \`vendor_boot_yarp_aosp_6.1.157-a17.img\`（仅供排查）
 
           \`all_img.sha256\`：全部镜像的 sha256。
 
-          ColorOS 16/15 两版共用设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB（仅 AVB footer 的 salt/fingerprint 按各自固件原厂 vendor_boot 重算）。
-          ColorOS 17 是同一内核版本号但不同构建 hash（vermagic 不同），因此用 17 原厂的 platform（裁剪后）+ DTB + 同一份 YARP recovery 分片重新拼装后再封 AVB 尾。
+          Android 15/16 两版共用设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB（仅 AVB footer 的 salt/fingerprint 按各自固件原厂 vendor_boot 重算）。
+          Android 17 与 16 同为 6.1.157 但构建 hash 不同（vermagic 不同），因此用 17 原厂的 platform（裁剪后）+ DTB + 同一份 YARP recovery 分片重新拼装后再封 AVB 尾。
 
           提交: ${{ github.sha }}
           构建运行: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
-          # Upload the renames inside out/<kernel>/ (the glob in the repo root
+          # Upload the renames inside out/<key>/ (the glob in the repo root
           # out/ matched nothing, which is what broke run #21's release step).
           ASSETS=()
           for entry in "${VERSIONS[@]}"; do
-            IFS='|' read -r fwver kver <<< "$entry"
-            ASSETS+=("out/$kver/vendor_boot_yarp_$kver.img"
-                     "out/$kver/vendor_boot_yarp_aosp_$kver.img")
+            IFS='|' read -r fwver kver asuf <<< "$entry"
+            key="$kver-$asuf"
+            ASSETS+=("out/$key/vendor_boot_yarp_$key.img"
+                     "out/$key/vendor_boot_yarp_aosp_$key.img")
           done
           ASSETS+=("out/all_img.sha256")
 

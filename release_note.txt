@@ -1,1 +1,1 @@
-适配 ColorOS 17（platform/DTB 按版本 + 17 解密修复）
+适配 ColorOS 17（platform/DTB 按版本 + 17 解密修复）；启动页/主页文字调整；镜像改按安卓版本后缀（a15/a16/a17）

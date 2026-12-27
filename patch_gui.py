@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Patch TWRP GUI2 labels for op60f9l1.
+"""Patch TWRP GUI2 labels for op60f9l1 (YARP).
 
-Two small, idempotent string edits in bootable/recovery:
+Idempotent string edits in bootable/recovery:
 
- 1. gui2/gui2.cpp show_home_page(): the home page heading shows the title on
-    the left ("YARP") and gui2_shell::version_text() on the right ("4.0.0").
-    Change the left title to "muli".
- 2. gui2/shell/page_scaffold.cpp: kVersionText ("4.0.0") -> "MT6989T_e", which
-    is the right-hand text in that heading (also shown on the splash screen).
+ 1. gui2/shell/splash.cpp: drop the version line above the device line, so the
+    splash bottom shows only the device label.
+ 2. twrp.cpp device_label(): the splash bottom device label becomes
+    "muli · MT6989T_e" (ro.product.device "op60f9l1" -> muli, model -> MT6989T_e;
+    ro.product.model stays MTK9400e for the MTP device name).
+ 3. gui2/gui2.cpp: clear the home page heading texts -- title "YARP" -> ""
+    and skip the right-hand version label on the home page.
 
 Usage: patch_gui.py <TWRP_SOURCE/bootable/recovery>
 """
@@ -16,18 +18,44 @@ import sys
 
 PATCHES = [
     (
-        "gui2/gui2.cpp",
-        'create_page_scaffold(page_kind::HOME, true, "YARP", "", 0, transition);',
-        'create_page_scaffold(page_kind::HOME, true, "muli", "", 0, transition);',
-        'create_page_scaffold(page_kind::HOME, true, "muli"',
-        "home heading left title YARP -> muli",
+        "gui2/shell/splash.cpp",
+        '  lv_obj_t* version = create_label(view.root, options.text_font, kStatusText, options.version);\n'
+        '  lv_obj_align(version, LV_ALIGN_BOTTOM_MID, 0,\n'
+        '               -(bottom + lv_font_get_line_height(options.small_font) + gui2_core::ui_px(6)));\n'
+        '  return view;',
+        '  // version label above the device line intentionally removed (YARP splash shows only device line)\n'
+        '  return view;',
+        'version label above the device line intentionally removed',
+        "splash: remove version line above device label",
     ),
     (
-        "gui2/shell/page_scaffold.cpp",
-        'constexpr const char* kVersionText = "4.0.0";',
-        'constexpr const char* kVersionText = "MT6989T_e";',
-        'kVersionText = "MT6989T_e"',
-        "version_text 4.0.0 -> MT6989T_e",
+        "twrp.cpp",
+        '\tstd::string device_label() override {\n'
+        '\t\tconst std::string device = android::base::GetProperty("ro.product.device", "");\n'
+        '\t\tconst std::string model = android::base::GetProperty("ro.product.model", "");\n'
+        '\t\tif (device.empty() || model.empty())\n'
+        '\t\t\treturn device + model;\n'
+        '\t\treturn device + " · " + model;\n'
+        '\t}',
+        '\tstd::string device_label() override {\n'
+        '\t\treturn "muli · MT6989T_e";\n'
+        '\t}',
+        'return "muli · MT6989T_e";',
+        'device_label: muli · MT6989T_e',
+    ),
+    (
+        "gui2/gui2.cpp",
+        'create_page_scaffold(page_kind::HOME, true, "YARP", "", 0, transition);',
+        'create_page_scaffold(page_kind::HOME, true, "", "", 0, transition);',
+        'create_page_scaffold(page_kind::HOME, true, "", "", 0, transition);',
+        "home heading title YARP -> empty",
+    ),
+    (
+        "gui2/gui2.cpp",
+        '  if (is_home && scaffold.heading != nullptr) {',
+        '  if (false && is_home && scaffold.heading != nullptr) {',
+        'if (false && is_home && scaffold.heading != nullptr) {',
+        "home heading: skip right-hand version label",
     ),
 ]
 
@@ -50,8 +78,9 @@ def main():
         if marker in src:
             print("%s: already patched, skip" % rel)
             continue
-        if old not in src:
-            print("ERROR: anchor not found in %s (%s)" % (path, desc), file=sys.stderr)
+        cnt = src.count(old)
+        if cnt != 1:
+            print("ERROR: anchor found %d times in %s (%s)" % (cnt, path, desc), file=sys.stderr)
             rc = 1
             continue
         src = src.replace(old, new, 1)

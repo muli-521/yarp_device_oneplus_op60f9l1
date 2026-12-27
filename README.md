@@ -23,29 +23,29 @@
 
 1. 打开 **Actions** → `Build YARP for OnePlus Ace 5 Racing (PLF110 / op60f9l1)` → **Run workflow**
 2. 等待约 40–100 分钟（会同步 TWRP-Test `twrp-16.0` 源码、编译一次 YARP，再按内核版本分别打包）
-3. 在运行页面底部下载 **Artifacts**：`yarp-op60f9l1-<sha>.zip`，内含每个内核构建一个目录（目录名即内核 release，如 `6.1.157-ga05da223fb30`），目录里三个文件（不压缩）
-   - `vendor_boot_yarp.img`：该内核构建的最终镜像
+3. 在运行页面底部下载 **Artifacts**：`yarp-op60f9l1-<sha>.zip`，内含每个版本一个目录（目录名 `<内核版本>-<安卓后缀>`，如 `6.1.157-a17`），目录里三个文件（不压缩）
+   - `vendor_boot_yarp.img`：该版本的最终镜像
    - `vendor_boot_yarp_aosp.img`：同内容、无 AVB footer，仅供排查
    - `all_img.sha256`：上面两个镜像的 sha256
-4. 构建成功会自动创建一个新的 **Pre-release**（Releases 页，tag 带构建时间戳，每次构建一个），所有内核构建的镜像都在同一个 Pre-release 里，文件名带内核 release（如 `vendor_boot_yarp_6.1.157-ga05da223fb30.img`）
+4. 构建成功会自动创建一个新的 **Pre-release**（Releases 页，tag 带构建时间戳，每次构建一个），所有版本镜像都在同一个 Pre-release 里，文件名带 `<内核版本>-<安卓后缀>`（如 `vendor_boot_yarp_6.1.157-a17.img`）
 
 ## 内核对应关系
 
-| 内核 release（版本号+构建 hash） | 对应固件 | 镜像文件（在 Pre-release 里） |
+| 镜像后缀（内核-安卓） | 对应固件 | 镜像文件（在 Pre-release 里） |
 |---|---|---|
-| 6.1.157-g30aad7550341 | PLF110 16.0.8.302（Android 16 / ColorOS 16） | `vendor_boot_yarp_6.1.157-g30aad7550341.img` |
-| 6.1.115-g66236409fdcb | PLF110 15.0.2.104（Android 15 / ColorOS 15） | `vendor_boot_yarp_6.1.115-g66236409fdcb.img` |
-| 6.1.157-ga05da223fb30 | PLF110 17.0.0（Android 17 / ColorOS 17） | `vendor_boot_yarp_6.1.157-ga05da223fb30.img` |
+| 6.1.115-a15 | PLF110 15.0.2.104（Android 15 / ColorOS 15） | `vendor_boot_yarp_6.1.115-a15.img` |
+| 6.1.157-a16 | PLF110 16.0.8.302（Android 16 / ColorOS 16） | `vendor_boot_yarp_6.1.157-a16.img` |
+| 6.1.157-a17 | PLF110 17.0.0（Android 17 / ColorOS 17） | `vendor_boot_yarp_6.1.157-a17.img` |
 
-> 内核版本号相同不代表能混用：ColorOS 17 与 16 同为 `6.1.157`，但构建 hash 不同（模块 vermagic 不同），
-> 必须各用各的镜像。按手机当前内核 release（`uname -r`）取对应文件。
+> `-a15`/`-a16`/`-a17` 是安卓版本后缀。内核版本号相同不代表能混用：Android 17 与 16 同为 `6.1.157`，
+> 但构建 hash 不同（模块 vermagic 不同），必须各用各的镜像。
 
-- 16.0.8.302 / 15.0.2.104：设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB，仅 AVB footer 的 salt/fingerprint 按各自固件原厂 vendor_boot 重算（mode=aosp）。
-- 17.0.0：用 17 原厂的 platform（裁剪为 modules + first_stage）+ 原厂 DTB + 同一份 YARP recovery 分片重拼后再封 AVB 尾（mode=cross）。
+- Android 15/16（a15/a16）：设备树 prebuilt platform + YARP recovery 分片 + prebuilt DTB，仅 AVB footer 的 salt/fingerprint 按各自固件原厂 vendor_boot 重算（mode=aosp）。
+- Android 17（a17）：用 17 原厂的 platform（裁剪为 modules + first_stage）+ 原厂 DTB + 同一份 YARP recovery 分片重拼后再封 AVB 尾（mode=cross）。
 
 新增固件版本时，把该版本原厂 `vendor_boot.img` 压缩成 `stock/vendor_boot-<固件版本>.img.xz` 放进本仓库，
 并在 `.github/workflows/build.yml` 的 `VERSIONS` 列表里加一行
-`<固件版本>|<内核 release 短名>|<stock 文件名>|<aosp 或 cross>`（内核不同 / 同版本号但 hash 不同 / platform 不同都用 `cross`），CI 会自动多产出一份镜像。
+`<固件版本>|<内核版本>|<安卓后缀 aXX>|<stock 文件名>|<aosp 或 cross>`（内核不同 / 同版本号但 hash 不同 / platform 不同都用 `cross`），CI 会自动多产出一份镜像。
 
 ## 刷入教程
 
