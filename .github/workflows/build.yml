@@ -244,7 +244,7 @@ jobs:
 
           一个 Pre-release 收录全部内核版本的镜像，按手机内核版本（\`uname -r\`）取对应的一份：
 
-          - 内核 **6.1.157**（Android 16 / ColorOS 16 系固件）：
+          - 内核 **6.1.157**（ColorOS 16 系 16.0.8.302 / ColorOS 17 系 17.0.0.101，同内核通用）：
             \`vendor_boot_yarp_6.1.157.img\` / \`vendor_boot_yarp_aosp_6.1.157.img\`（仅供排查）
           - 内核 **6.1.115**（Android 15 / ColorOS 15 系固件）：
             \`vendor_boot_yarp_6.1.115.img\` / \`vendor_boot_yarp_aosp_6.1.115.img\`（仅供排查）
