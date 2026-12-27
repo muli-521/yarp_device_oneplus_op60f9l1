@@ -157,9 +157,9 @@ jobs:
           # 各自独立出包，避免 6.1.157 内核 commit 不同导致模块 vermagic 不匹配。
           #   <stock 固件版本（取原厂模块/DTB/AVB 参数）>|<内核版本>|<stock 文件>
           VERSIONS=(
-            "16.0.8.302|6.1.157|vendor_boot-16.0.8.302.img.xz"
+            "16.0.8.302|6.1.157-c16|vendor_boot-16.0.8.302.img.xz"
             "17.0.0.101|6.1.157-c17|vendor_boot-17.0.0.101.img.xz"
-            "15.0.2.104|6.1.115|vendor_boot-15.0.2.104.img.xz"
+            "15.0.2.104|6.1.115-c15|vendor_boot-15.0.2.104.img.xz"
           )
 
           AOSP_IMG="out/target/product/op60f9l1/vendor_boot.img"
@@ -223,9 +223,9 @@ jobs:
 
           # 一个 Pre-release 收录全部内核版本的镜像，每个内核一个镜像。
           VERSIONS=(
-            "16.0.8.302|6.1.157"
+            "16.0.8.302|6.1.157-c16"
             "17.0.0.101|6.1.157-c17"
-            "15.0.2.104|6.1.115"
+            "15.0.2.104|6.1.115-c15"
           )
           : > out/all_img.sha256
           for entry in "${VERSIONS[@]}"; do
@@ -245,12 +245,12 @@ jobs:
 
           一个 Pre-release 收录全部内核版本的镜像，按手机内核版本（\`uname -r\`）取对应的一份：
 
-          - 内核 **6.1.157**（ColorOS 16 系 16.0.8.302）：
-            \`vendor_boot_yarp_6.1.157.img\`
+          - 内核 **6.1.157-c16**（ColorOS 16 系 16.0.8.302）：
+            \`vendor_boot_yarp_6.1.157-c16.img\`
           - 内核 **6.1.157-c17**（ColorOS 17 系 17.0.0.101）：
             \`vendor_boot_yarp_6.1.157-c17.img\`
-          - 内核 **6.1.115**（ColorOS 15 系 15.0.2.104）：
-            \`vendor_boot_yarp_6.1.115.img\`
+          - 内核 **6.1.115-c15**（ColorOS 15 系 15.0.2.104）：
+            \`vendor_boot_yarp_6.1.115-c15.img\`
 
           \`all_img.sha256\`：全部镜像的 sha256。
 
