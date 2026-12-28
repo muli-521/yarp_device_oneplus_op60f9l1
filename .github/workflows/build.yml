@@ -243,8 +243,7 @@ jobs:
           MIRRORS=""
           for entry in "${VERSIONS[@]}"; do
             IFS='|' read -r fwver kver <<< "$entry"
-            MIRRORS="$MIRRORS- \`vendor_boot_yarp_${kver}.img\`
-"
+            MIRRORS="${MIRRORS}- \`vendor_boot_yarp_${kver}.img\`"$'\n'
           done
           NOTES="$CHANGELOG
 
