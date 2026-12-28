@@ -2,3 +2,4 @@
 - OTA 全量包（payload.bin zip）：错误 1（bootctl 初始化）、错误 7（preloader_raw 映射）
 - 终端中文文件名丢失
 - 按钮/键盘/操作三个震动滑块不独立生效
+- 适配 ColorOS 17.0.1.200（内核 6.1.172）
