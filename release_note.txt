@@ -1,2 +1,3 @@
 - 修复在 YARP 内安装官方全量包（payload.bin zip）时报“Updater 过程结束，错误: 1”：新增 AIDL boot HAL（android.hardware.boot-service.default_recovery），在设备 VINTF 声明 android.hardware.boot/IBootControl/default，并在开机时启动 vendor.boot-default，使 update_engine_sideload 能正常初始化 bootctrl 并写入非活动槽位
 - 镜像仍按内核分三份出包：6.1.157-c16 / 6.1.157-c17 / 6.1.115-c15，均为 mode=cross（platform 只保留原厂内核模块 + first-stage fstab）
+- 终端中文文件名不再丢字：终端字体（DroidSansMono）缺中文字形，现增加 wqy-microhei 回退字体（ASCII 保持等宽、中文正常显示，如“玩机助手2.6.apk”）
