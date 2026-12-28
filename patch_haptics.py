@@ -9,9 +9,8 @@ tw_button_vibrate: the tw_keyboard_vibrate / tw_action_vibrate sliders had no
 effect at all and every touch felt like the button value.
 
 Fix: in twrpminui/haptics.cpp vibrate(timeout_ms), when the LED brightness
-node is writable, pulse it directly (asynchronously, with the same +70 ms
-spin-up compensation the touch daemon used).  Now the three GUI sliders take
-effect independently:
+node is writable, pulse it directly (asynchronously, duration = slider value
+exactly, 1:1).  Now the three GUI sliders take effect independently:
 
   tw_button_vibrate   -> taps, toggles, slider confirmations (BUTTON channel)
   tw_keyboard_vibrate -> on-screen keyboard keys (KEYBOARD channel)
@@ -39,13 +38,11 @@ PATCHES = [
         "    /* YARP op60f9l1: the stock Oplus AIDL vibrator HAL cannot drive this\n"
         "     * regulator-vibrator LED motor, so vib->on() is a no-op here.  Pulse\n"
         "     * the LED directly instead (async, so the UI thread is not blocked).\n"
-        "     * The ERM motor needs ~150 ms of drive to be felt, so keep the same\n"
-        "     * +70 ms compensation the old touch daemon used. */\n"
+        "     * Duration matches the slider value exactly (1:1, no spin-up bias). */\n"
         "    if (access(\"/sys/class/leds/vibrator/brightness\", W_OK) == 0) {\n"
         "        static std::atomic<unsigned> yarp_vib_seq{0};\n"
         "        const unsigned seq = ++yarp_vib_seq;\n"
-        "        int pulse_ms = timeout_ms + 70;\n"
-        "        if (pulse_ms > 600) pulse_ms = 600;\n"
+        "        int pulse_ms = timeout_ms;\n"
         "        write_to_file(\"/sys/class/leds/vibrator/brightness\", \"100\");\n"
         "        std::thread([seq, pulse_ms]() {\n"
         "            usleep(pulse_ms * 1000);\n"
