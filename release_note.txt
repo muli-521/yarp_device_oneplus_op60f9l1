@@ -3,3 +3,4 @@
 - 终端中文文件名丢失
 - 按钮/键盘/操作三个震动滑块不独立生效
 - 适配 ColorOS 17.0.1.200（内核 6.1.172）
+- 修复格式化 data 报“Unable to unmap dynamic partitions”：停用从 /mnt/odm 加载的 stock 震动 HAL（它占用 odm_a 映射，导致卸载动态分区失败）
