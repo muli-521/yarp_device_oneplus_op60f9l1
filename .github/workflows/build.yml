@@ -237,7 +237,7 @@ jobs:
           done
           cat out/all_img.sha256
 
-          TITLE="YARP 预发布 — $CHANGELOG"
+          TITLE="YARP 预发布 — $(printf '%s\n' "$CHANGELOG" | head -n 1 | sed 's/^- //')"
           NOTES="本次更新：
           $CHANGELOG
 
