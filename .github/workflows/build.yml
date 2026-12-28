@@ -159,9 +159,9 @@ jobs:
           # 各自独立出包，避免 6.1.157 内核 commit 不同导致模块 vermagic 不匹配。
           #   <stock 固件版本（取原厂模块/DTB/AVB 参数）>|<内核版本>|<stock 文件>
           VERSIONS=(
-            "16.0.8.302|6.1.157-c16|vendor_boot-16.0.8.302.img.xz"
-            "17.0.0.101|6.1.157-c17|vendor_boot-17.0.0.101.img.xz"
-            "15.0.2.104|6.1.115-c15|vendor_boot-15.0.2.104.img.xz"
+            "16.0.8.302|6.1.157_c16|vendor_boot-16.0.8.302.img.xz"
+            "17.0.0.101|6.1.157_c17|vendor_boot-17.0.0.101.img.xz"
+            "15.0.2.104|6.1.115_c15|vendor_boot-15.0.2.104.img.xz"
           )
 
           AOSP_IMG="out/target/product/op60f9l1/vendor_boot.img"
@@ -225,9 +225,9 @@ jobs:
 
           # 一个 Pre-release 收录全部内核版本的镜像，每个内核一个镜像。
           VERSIONS=(
-            "16.0.8.302|6.1.157-c16"
-            "17.0.0.101|6.1.157-c17"
-            "15.0.2.104|6.1.115-c15"
+            "16.0.8.302|6.1.157_c16"
+            "17.0.0.101|6.1.157_c17"
+            "15.0.2.104|6.1.115_c15"
           )
           : > out/all_img.sha256
           for entry in "${VERSIONS[@]}"; do
@@ -240,28 +240,19 @@ jobs:
           cat out/all_img.sha256
 
           TITLE="YARP 预发布 — $(printf '%s\n' "$CHANGELOG" | head -n 1 | sed 's/^- //')"
-          NOTES="本次更新：
-          $CHANGELOG
+          MIRRORS=""
+          for entry in "${VERSIONS[@]}"; do
+            IFS='|' read -r fwver kver <<< "$entry"
+            MIRRORS="$MIRRORS- \`vendor_boot_yarp_${kver}.img\`
+"
+          done
+          NOTES="$CHANGELOG
 
           ---
 
-          一个 Pre-release 收录全部内核版本的镜像，按手机内核版本（\`uname -r\`）取对应的一份：
+          镜像（\`vendor_boot_yarp_<内核>_<系统>.img\`）：
 
-          - 内核 **6.1.157-c16**（ColorOS 16 系 16.0.8.302）：
-            \`vendor_boot_yarp_6.1.157-c16.img\`
-          - 内核 **6.1.157-c17**（ColorOS 17 系 17.0.0.101）：
-            \`vendor_boot_yarp_6.1.157-c17.img\`
-          - 内核 **6.1.115-c15**（ColorOS 15 系 15.0.2.104）：
-            \`vendor_boot_yarp_6.1.115-c15.img\`
-
-          \`all_img.sha256\`：全部镜像的 sha256。
-
-          每个内核版本出一个镜像：platform 分片取对应固件原厂模块 + first-stage fstab（mode=cross），
-          recovery 分片取 YARP，DTB 与 AVB footer 的 salt/fingerprint 按对应固件原厂 vendor_boot 重算。
-          解密的版本信息（Android release / 安全补丁日期）在运行时从系统动态读取适配，不按安卓版本单独出包。
-
-          提交: ${{ github.sha }}
-          构建运行: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          $MIRRORS"
 
           # Upload the renames inside out/<kernel>/
           ASSETS=()
