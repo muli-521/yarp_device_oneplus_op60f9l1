@@ -5,6 +5,7 @@ Idempotent edits in bootable/recovery/data.cpp SetDefaultValues():
 
   1. default timezone CST6CDT (US Central) -> CST-8 (China Standard Time, UTC+8)
   2. clock 12-hour -> 24-hour (tw_military_time = true)
+  3. MTP disabled by default at boot (tw_mtp_enabled = false)
 
 TWRP stores these as persistent defaults (written to /data/media/0/TWRP/.twrps on
 first boot); there is no BoardConfig flag for them, so they are patched here the
@@ -32,6 +33,12 @@ PATCHES = [
         'persist_["tw_military_time"] = true;',
         'persist_["tw_military_time"] = true;',
         "clock: 24-hour",
+    ),
+    (
+        '  persist_["tw_mtp_enabled"] = true;',
+        '  persist_["tw_mtp_enabled"] = false;',
+        '  persist_["tw_mtp_enabled"] = false;',
+        "MTP: off by default",
     ),
 ]
 
