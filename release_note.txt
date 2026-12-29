@@ -1,3 +1,1 @@
-- 默认关闭开机 MTP、修复官方 OTA 包签名校验
-- 开机默认不开启 MTP（可在 Mount 页面手动打开；若旧设置文件保存过开启状态，需手动关一次）
-- 勾选「校验刷机包签名」安装官方 OTA 全量包不再报错：recovery 内置 ColorOS 的 local_OTA 证书
+- 新增适配 ColorOS 16.0.0.203（内核 6.1.134）镜像 `vendor_boot_yarp_6.1.134_c16.img`
