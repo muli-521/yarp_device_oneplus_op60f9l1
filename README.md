@@ -22,12 +22,13 @@
 
 ## 内核对应关系
 
-每次构建产出 4 份镜像，文件名规则：`vendor_boot_yarp_<内核版本>_<系统版本>.img`
+每次构建产出 5 份镜像，文件名规则：`vendor_boot_yarp_<内核版本>_<系统版本>.img`
 
 | 内核版本 | 参考原厂固件 | 镜像文件（在 Pre-release 里） |
 |---|---|---|
 | 6.1.157 | 16.0.8.302（ColorOS 16 系） | `vendor_boot_yarp_6.1.157_c16.img` |
 | 6.1.157 | 17.0.0.101（ColorOS 17 系） | `vendor_boot_yarp_6.1.157_c17.img` |
+| 6.1.134 | 16.0.0.203（ColorOS 16 系） | `vendor_boot_yarp_6.1.134_c16.img` |
 | 6.1.172 | 17.0.1.200（ColorOS 17 系） | `vendor_boot_yarp_6.1.172_c17.img` |
 | 6.1.115 | 15.0.2.104（ColorOS 15 系） | `vendor_boot_yarp_6.1.115_c15.img` |
 
