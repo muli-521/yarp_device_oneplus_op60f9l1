@@ -15,9 +15,16 @@ twrp.cpp (boot sequence, next to the try_mtp check):
      data.cpp, so reset it to 0 before the try_mtp check. MTP then only starts
      when the user enables it manually from the Mount page.
 
+data.cpp + twrpinstall/twinstall.cpp:
+  5. Hide the "reflash TWRP/YARP" option for vendor_boot v4 and skip the
+     post-install auto reflash.  YARP's vendor_boot v4 cannot be repacked at
+     runtime (the live root merges init_boot's generic ramdisk, so the ramdisk
+     manifests do not match, and repacking would drop the platform fragment,
+     DTB and AVB footer).
+
 Usage: patch_data.py <TWRP_SOURCE/bootable/recovery/data.cpp>
        patch_data.py <TWRP_SOURCE/bootable/recovery>   (directory form)
-The sibling twrp.cpp is patched automatically.
+The sibling twrp.cpp and twrpinstall/twinstall.cpp are patched automatically.
 """
 import os
 import sys
@@ -47,6 +54,20 @@ DATA_PATCHES = [
         '  persist_["tw_mtp_enabled"] = false;',
         "MTP: off by default",
     ),
+    (
+        '  consts_["tw_is_vendor_boot_header_v3"] = GetIntValue("tw_is_vendor_boot") == 1 &&\n'
+        '                                           GetIntValue("tw_boot_header_version") == 3;',
+        '  // YARP op60f9l1: treat vendor_boot v4 like v3 for the repack UI.\n'
+        '  // v4 with a dedicated init_boot cannot be repacked at runtime (the\n'
+        '  // live root merges init_boot\'s generic ramdisk so the fragment\n'
+        '  // manifests do not match, and repacking would drop the platform\n'
+        '  // fragment / DTB / AVB footer), so hide "reflash TWRP" everywhere.\n'
+        '  const int yarp_vendor_boot_hdr = GetIntValue("tw_boot_header_version");\n'
+        '  consts_["tw_is_vendor_boot_header_v3"] = GetIntValue("tw_is_vendor_boot") == 1 &&\n'
+        '      (yarp_vendor_boot_hdr == 3 || yarp_vendor_boot_hdr == 4);',
+        '  // YARP op60f9l1: treat vendor_boot v4 like v3 for the repack UI.',
+        "hide reflash-TWRP option for vendor_boot v4 (data.cpp)",
+    ),
 ]
 
 TWRP_PATCHES = [
@@ -63,6 +84,28 @@ TWRP_PATCHES = [
         '      && mtp_crash_check == "0" && !crash_counter',
         '  // YARP op60f9l1: never auto-start MTP at boot.',
         "MTP: forced off at boot (twrp.cpp)",
+    ),
+]
+
+# twrpinstall/twinstall.cpp: skip the post-install auto reflash on vendor_boot v4
+# even if a previously saved tw_auto_reflashtwrp=1 is still in .twrp_settings.
+TWINSTALL_PATCHES = [
+    (
+        '\t\t\t\tDataManager::GetValue(TW_AUTO_REFLASHTWRP_VAR, reflashtwrp);\n'
+        '\t\t\t\tif (reflashtwrp) {\n'
+        '\t\t\t\t\ttwrpRepacker repacker;\n'
+        '\t\t\t\t\trepacker.Flash_Current_Twrp();\n'
+        '\t\t\t\t}',
+        '\t\t\t\tDataManager::GetValue(TW_AUTO_REFLASHTWRP_VAR, reflashtwrp);\n'
+        '\t\t\t\t// YARP op60f9l1: vendor_boot v4 has no usable runtime repack\n'
+        '\t\t\t\t// (merged init_boot ramdisk breaks the manifests; repacking would\n'
+        '\t\t\t\t// drop platform fragment / DTB / AVB).  Skip the auto reflash.\n'
+        '\t\t\t\tif (reflashtwrp && DataManager::GetIntValue("tw_is_vendor_boot_header_v3") == 0) {\n'
+        '\t\t\t\t\ttwrpRepacker repacker;\n'
+        '\t\t\t\t\trepacker.Flash_Current_Twrp();\n'
+        '\t\t\t\t}',
+        'YARP op60f9l1: vendor_boot v4 has no usable runtime repack',
+        "skip post-install auto reflash (twinstall.cpp)",
     ),
 ]
 
@@ -102,6 +145,7 @@ def main():
     rec_dir = arg if os.path.isdir(arg) else os.path.dirname(arg)
     rc = apply_patches(os.path.join(rec_dir, "data.cpp"), DATA_PATCHES)
     rc |= apply_patches(os.path.join(rec_dir, "twrp.cpp"), TWRP_PATCHES)
+    rc |= apply_patches(os.path.join(rec_dir, "twrpinstall", "twinstall.cpp"), TWINSTALL_PATCHES)
     return rc
 
 
