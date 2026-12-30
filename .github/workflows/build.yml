@@ -5,6 +5,20 @@ name: Build YARP for OnePlus Ace 5 Racing (PLF110 / op60f9l1)
 
 on:
   workflow_dispatch:
+    inputs:
+      release_type:
+        description: '发布类型：pre = 预发布（默认），release = 正式版'
+        type: choice
+        default: pre
+        required: true
+        options:
+          - pre
+          - release
+      release_tag:
+        description: '正式版 tag（仅 release 使用；留空自动生成 v<日期>-<时间>）'
+        type: string
+        default: ''
+        required: false
   push:
     branches: [main]
     paths-ignore:
@@ -210,11 +224,16 @@ jobs:
           compression-level: 0
           retention-days: 14
 
-      - name: 创建 GitHub Pre-release
+      - name: 创建 GitHub Release（预发布 / 正式版）
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TYPE: ${{ github.event.inputs.release_type || 'pre' }}
+          RELEASE_TAG: ${{ github.event.inputs.release_tag || '' }}
         run: |
+          set -e
+          CHANNEL="${RELEASE_TYPE:-pre}"
+          echo "release channel: $CHANNEL"
           set -e
           # 本次构建的实情简写：由 release_note.txt 提供，每次构建前更新。
           # 若文件不存在或为空，则回退到通用说明，保证 workflow 不会失败。
@@ -243,7 +262,11 @@ jobs:
           done
           cat out/all_img.sha256
 
-          TITLE="YARP 预发布 — $(printf '%s\n' "$CHANGELOG" | head -n 1 | sed 's/^- //')"
+          if [ "$CHANNEL" = "release" ]; then
+            TITLE="YARP 正式版 — $(printf '%s\n' "$CHANGELOG" | head -n 1 | sed 's/^- //')"
+          else
+            TITLE="YARP 预发布 — $(printf '%s\n' "$CHANGELOG" | head -n 1 | sed 's/^- //')"
+          fi
           MIRRORS=""
           for entry in "${VERSIONS[@]}"; do
             IFS='|' read -r fwver kver <<< "$entry"
@@ -265,13 +288,29 @@ jobs:
           done
           ASSETS+=("out/all_img.sha256")
 
-          # 每次构建发一个全新的 pre-release：TAG 含时间戳，绝不覆盖旧版。
+          # pre：每次构建发一个全新的 pre-release（TAG 含时间戳，绝不覆盖旧版）。
+          # release：手动触发时通过 release_type=release 选正式版，tag 可用
+          # release_tag 指定（如 v1.0.0），留空自动生成 v<日期>-<时间>。
           # gh release 子命令默认按当前目录的 git 仓库找 repo，所以显式带 --repo。
-          TAG="yarp-pre-$(date +%Y%m%d-%H%M%S)"
-          gh release create "$TAG" \
-            --repo "${{ github.repository }}" \
-            --prerelease \
-            --title "$TITLE" \
-            --notes "$NOTES" \
-            "${ASSETS[@]}"
-          echo "release $TAG ready"
+          if [ "$CHANNEL" = "release" ]; then
+            if [ -n "$RELEASE_TAG" ]; then
+              TAG="$RELEASE_TAG"
+            else
+              TAG="v$(date +%Y%m%d-%H%M%S)"
+            fi
+            gh release create "$TAG" \
+              --repo "${{ github.repository }}" \
+              --latest \
+              --title "$TITLE" \
+              --notes "$NOTES" \
+              "${ASSETS[@]}"
+          else
+            TAG="yarp-pre-$(date +%Y%m%d-%H%M%S)"
+            gh release create "$TAG" \
+              --repo "${{ github.repository }}" \
+              --prerelease \
+              --title "$TITLE" \
+              --notes "$NOTES" \
+              "${ASSETS[@]}"
+          fi
+          echo "release $TAG ready ($CHANNEL)"
