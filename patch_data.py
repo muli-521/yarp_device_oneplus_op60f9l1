@@ -38,9 +38,22 @@ DATA_PATCHES = [
     ),
     (
         'persist_[TW_TIME_ZONE_GUISEL] = "CST6;CDT,M3.2.0,M11.1.0";',
-        'persist_[TW_TIME_ZONE_GUISEL] = "CST-8";',
-        'persist_[TW_TIME_ZONE_GUISEL] = "CST-8";',
-        "timezone guisel: CST-8",
+        'persist_[TW_TIME_ZONE_GUISEL] = "TAIST-8;TAIDT";',
+        'persist_[TW_TIME_ZONE_GUISEL] = "TAIST-8;TAIDT";',
+        "timezone guisel: UTC+8 list entry (TAIST-8;TAIDT)",
+    ),
+    (
+        '  pthread_mutex_unlock(&values_lock_);\n'
+        '  const std::string current = GetCurrentStoragePath();',
+        '  pthread_mutex_unlock(&values_lock_);\n'
+        '  // YARP op60f9l1: old builds stored tw_time_zone_guisel="CST-8", which is\n'
+        '  // not in the GUI timezone list (timezone_values[]), so the time page fell\n'
+        '  // back to the UTC-6 card.  Migrate it to the list\'s UTC+8 entry.\n'
+        '  if (GetStrValue(TW_TIME_ZONE_GUISEL) == "CST-8")\n'
+        '    SetValue(TW_TIME_ZONE_GUISEL, "TAIST-8;TAIDT");\n'
+        '  const std::string current = GetCurrentStoragePath();',
+        'YARP op60f9l1: old builds stored tw_time_zone_guisel="CST-8"',
+        "timezone guisel: migrate saved CST-8 -> UTC+8 list entry",
     ),
     (
         'persist_["tw_military_time"] = false;',
